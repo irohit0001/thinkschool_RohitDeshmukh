@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/refactorGodMethodController.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RefactorGodMethodController.Tests/RefactorGodMethodController.Tests.csproj" />
+  </Folder>
+</Solution>
