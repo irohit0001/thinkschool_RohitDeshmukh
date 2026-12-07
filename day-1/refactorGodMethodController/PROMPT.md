@@ -1,0 +1,2 @@
+write a deliberately-bad OrderController.cs for an ASP.NET Core 10 minimal API. 300 lines, one giant POST /api/orders action that mixes business logic + EF data access + validation + HTTP shape inline; four empty catch { } blocks swallowing exceptions; synchronous EF calls inside an async action; returns object instead of typed responses; zero tests; a couple of subtle bugs (off-by-one, null deref).
+
