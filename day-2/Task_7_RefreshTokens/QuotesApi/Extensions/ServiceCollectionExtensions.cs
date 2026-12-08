@@ -40,6 +40,7 @@ public static class ServiceCollectionExtensions
             .Validate(o => { o.GetKeyBytes(); return true; })
             .ValidateOnStart();
         services.AddSingleton<TokenService>();
+        services.AddScoped<RefreshTokenService>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)

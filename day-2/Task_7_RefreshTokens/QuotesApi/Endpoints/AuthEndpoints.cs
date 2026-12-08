@@ -18,7 +18,7 @@ public static class AuthEndpoints
         app.MapPost("/api/auth/login", async Task<IResult> (
             LoginRequest request,
             QuotesDbContext db,
-            TokenService tokens,
+            RefreshTokenService refreshTokens,
             ILogger<AuthEndpointsLogCategory> logger,
             CancellationToken ct) =>
         {
@@ -37,20 +37,49 @@ public static class AuthEndpoints
                 return Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Invalid email or password.");
             }
 
-            var issued = tokens.Issue(user);
-            user.RefreshTokenHash = issued.RefreshTokenHash;
-            user.RefreshTokenExpiresAt = issued.RefreshTokenExpiresAt;
-            await db.SaveChangesAsync(ct);
+            var issued = await refreshTokens.StartAsync(user, ct);
 
             logger.LogInformation("User {UserId} logged in", user.Id);
             return Results.Ok(new LoginResponse(issued.AccessToken, issued.RefreshToken, issued.ExpiresInSeconds));
         }).AllowAnonymous();
 
+        app.MapPost("/api/auth/refresh", async Task<IResult> (
+            RefreshRequest request,
+            RefreshTokenService refreshTokens,
+            CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.RefreshToken)) return MissingToken();
+
+            var issued = await refreshTokens.RotateAsync(request.RefreshToken, ct);
+
+            // Same answer for unknown, expired, revoked and reused tokens.
+            return issued is null
+                ? Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Invalid refresh token. Sign in again.")
+                : Results.Ok(new LoginResponse(issued.AccessToken, issued.RefreshToken, issued.ExpiresInSeconds));
+        }).AllowAnonymous();
+
+        app.MapPost("/api/auth/logout", async Task<IResult> (
+            RefreshRequest request,
+            RefreshTokenService refreshTokens,
+            CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.RefreshToken)) return MissingToken();
+
+            await refreshTokens.RevokeAsync(request.RefreshToken, ct);
+            return Results.NoContent();
+        }).AllowAnonymous();
+
         return app;
     }
+
+    private static IResult MissingToken() => Results.ValidationProblem(
+        new Dictionary<string, string[]> { ["refresh_token"] = ["Refresh token is required."] });
 }
 
 public sealed record LoginRequest(string? Email, string? Password);
+
+public sealed record RefreshRequest(
+    [property: JsonPropertyName("refresh_token")] string? RefreshToken);
 
 public sealed record LoginResponse(
     [property: JsonPropertyName("access_token")] string AccessToken,
