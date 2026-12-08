@@ -4,6 +4,8 @@ public enum DomainErrorCode
 {
     InvalidName,
     InvalidOwner,
+    InvalidAuthor,
+    InvalidText,
     CollectionFull,
     DuplicateQuote,
     ItemNotFound,

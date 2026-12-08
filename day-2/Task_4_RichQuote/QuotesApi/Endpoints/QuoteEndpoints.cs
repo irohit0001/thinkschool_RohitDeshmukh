@@ -1,4 +1,5 @@
 using QuotesApi.Application;
+using QuotesApi.Domain;
 using QuotesApi.Models;
 using QuotesApi.Repositories;
 
@@ -42,8 +43,17 @@ public static class QuoteEndpoints
                 return Results.ValidationProblem(errors);
             }
 
-            // Validated above: Author and Text are non-blank here.
-            var created = await creation.CreateAsync(request.Author!, request.Text!, ct);
+            // The validator only catches blanks; Quote.Create is the authority on every rule (e.g. length).
+            var result = await creation.CreateAsync(request.Author, request.Text, ct);
+            if (result.IsFailure)
+            {
+                logger.LogWarning(
+                    "Rejected POST /api/quotes: {Errors}",
+                    string.Join("; ", result.Errors));
+                return Results.ValidationProblem(ToValidationErrors(result.Errors));
+            }
+
+            var created = result.Value;
             logger.LogInformation("POST /api/quotes created quote {QuoteId}", created.Id);
 
             return Results.Created($"/api/quotes/{created.Id}", created);
@@ -84,6 +94,11 @@ public static class QuoteEndpoints
 
         return app;
     }
+
+    private static Dictionary<string, string[]> ToValidationErrors(IEnumerable<DomainError> errors) =>
+        errors
+            .GroupBy(e => e.Field ?? string.Empty)
+            .ToDictionary(g => g.Key, g => g.Select(e => e.Message).ToArray());
 }
 
 public sealed record QuoteInputRequest(string? Author, string? Text);

@@ -20,14 +20,21 @@ public class QuotesDbContext(DbContextOptions<QuotesDbContext> options) : DbCont
 
             entity.Property(q => q.Author)
                 .IsRequired()
-                .HasMaxLength(200);
+                .HasMaxLength(Quote.AuthorMaxLength);
 
             entity.Property(q => q.Text)
                 .IsRequired()
-                .HasMaxLength(2000);
+                .HasMaxLength(Quote.TextMaxLength);
 
             entity.Property(q => q.CreatedAt)
                 .IsRequired();
+
+            entity.Property(q => q.IsDeleted)
+                .IsRequired()
+                .HasDefaultValue(false);
+
+            // Soft delete: deleted quotes are invisible to every query.
+            entity.HasQueryFilter(q => !q.IsDeleted);
 
             entity.HasIndex(q => q.CreatedAt);
         });

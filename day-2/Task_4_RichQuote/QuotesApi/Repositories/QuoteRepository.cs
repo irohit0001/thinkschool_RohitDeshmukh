@@ -51,16 +51,17 @@ public sealed class QuoteRepository(
 
     public async Task<bool> DeleteAsync(int id, CancellationToken ct)
     {
+        // The soft-delete query filter hides already-deleted quotes, so they return false here.
         var existing = await db.Quotes.FirstOrDefaultAsync(q => q.Id == id, ct);
         if (existing is null)
         {
             return false;
         }
 
-        db.Quotes.Remove(existing);
+        existing.Delete();
         await db.SaveChangesAsync(ct);
 
-        logger.LogInformation("Deleted quote {QuoteId}", id);
+        logger.LogInformation("Soft-deleted quote {QuoteId}", id);
         return true;
     }
 }

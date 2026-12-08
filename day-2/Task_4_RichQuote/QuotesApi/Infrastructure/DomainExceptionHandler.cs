@@ -23,8 +23,11 @@ public sealed class DomainExceptionHandler(
 
         var (status, title) = domainException.Code switch
         {
-            DomainErrorCode.InvalidName or DomainErrorCode.InvalidOwner
-                => (StatusCodes.Status400BadRequest, "Validation failed"),
+            DomainErrorCode.InvalidName
+                or DomainErrorCode.InvalidOwner
+                or DomainErrorCode.InvalidAuthor
+                or DomainErrorCode.InvalidText
+                =>(StatusCodes.Status400BadRequest, "Validation failed"),
             DomainErrorCode.DuplicateQuote
                 or DomainErrorCode.CollectionFull
                 or DomainErrorCode.ConcurrencyConflict
