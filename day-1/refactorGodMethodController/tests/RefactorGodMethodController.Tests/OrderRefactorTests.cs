@@ -231,7 +231,33 @@ public sealed class OrderRefactorTests
         Assert.Equal("standard", body.ShippingInfo.Method);
     }
 
-    private static OrderService CreateService(IOrderRepository repository) =>
+    [Fact]
+    public async Task Unit_RejectedOrder_NeverCallsPaymentAuthorization()
+    {
+        var spy = new SpyPaymentAuthorization();
+        var request = CreateRequest("past-date@example.com", 1);
+        request.DeliveryDate = DateTime.UtcNow.AddDays(-3);
+
+        var result = await CreateService(CreateRepository(stock: 2), spy)
+            .CreateOrderAsync(request, CancellationToken.None);
+
+        Assert.False(result.IsValid);
+        Assert.Equal(0, spy.Calls);
+    }
+
+    private sealed class SpyPaymentAuthorization : IPaymentAuthorizationStrategy
+    {
+        public int Calls { get; private set; }
+
+        public PaymentAuthorizationResult Authorize(CreateOrderRequest request, Customer customer, string shippingMethod)
+        {
+            Calls++;
+            return new(true, "authorized", "ref", null);
+        }
+    }
+
+    private static OrderService CreateService(
+        IOrderRepository repository, IPaymentAuthorizationStrategy? paymentAuthorization = null) =>
         new(repository, NullLogger<OrderService>.Instance, Options.Create(new OrderPricingOptions
         {
             UsTaxRate = 0.08m,
@@ -240,7 +266,7 @@ public sealed class OrderRefactorTests
             BulkSurcharge = 5m,
             BulkItemThreshold = 20,
             ManualApprovalLimit = 5000m
-        }), new DefaultPaymentAuthorizationStrategy());
+        }), paymentAuthorization ?? new DefaultPaymentAuthorizationStrategy());
 
     private static OrdersDbContext CreateSqliteContext(string dbName)
     {

@@ -240,7 +240,11 @@ public sealed class OrderService(
         if (request.DeliveryDate?.DayOfWeek == DayOfWeek.Sunday)
             warnings.Add("Sunday delivery not guaranteed.");
 
-          var payment = paymentAuthorization.Authorize(request, customer, shippingMethod);
+        // Never ask for payment on an order that is already being rejected.
+        if (errors.Count > 0)
+            return Fail(errors);
+
+        var payment = paymentAuthorization.Authorize(request, customer, shippingMethod);
         if (payment.ErrorMessage is not null)
             AddError(nameof(request.PaymentToken), payment.ErrorMessage);
 
