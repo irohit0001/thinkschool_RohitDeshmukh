@@ -1,3 +1,4 @@
+using QuotesApi.Application;
 using QuotesApi.Domain.Collections;
 using QuotesApi.Repositories;
 
@@ -58,7 +59,7 @@ public static class CollectionEndpoints
             AddCollectionItemRequest request,
             ICollectionRepository collections,
             IQuoteRepository quotes,
-            TimeProvider clock,
+            IClock clock,
             ILogger<CollectionEndpointsLogCategory> logger,
             CancellationToken ct) =>
         {
@@ -80,7 +81,7 @@ public static class CollectionEndpoints
                     detail: $"Quote {request.QuoteId} was not found.");
             }
 
-            collection.AddItem(request.QuoteId, clock.GetUtcNow().UtcDateTime);
+            collection.AddItem(request.QuoteId, clock.UtcNow.UtcDateTime);
             await collections.UpdateAsync(collection, ct);
 
             logger.LogInformation(

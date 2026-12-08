@@ -30,36 +30,20 @@ public static class QuoteEndpoints
 
         group.MapPost("/", async Task<IResult> (
             QuoteInputRequest request,
-            IQuoteRepository repository,
+            QuoteInputValidator validator,
+            QuoteCreationService creation,
             ILogger<QuoteEndpointsLogCategory> logger,
             CancellationToken ct) =>
         {
-            var errors = new Dictionary<string, string[]>();
-
-            if (string.IsNullOrWhiteSpace(request.Author))
-            {
-                errors[nameof(request.Author)] = ["Author is required and cannot be blank."];
-            }
-
-            if (string.IsNullOrWhiteSpace(request.Text))
-            {
-                errors[nameof(request.Text)] = ["Text is required and cannot be blank."];
-            }
-
+            var errors = validator.Validate(request);
             if (errors.Count > 0)
             {
                 logger.LogWarning("Rejected invalid POST /api/quotes payload");
                 return Results.ValidationProblem(errors);
             }
 
-            var quote = new Quote
-            {
-                Author = request.Author.Trim(),
-                Text = request.Text.Trim(),
-                CreatedAt = DateTime.UtcNow
-            };
-
-            var created = await repository.AddAsync(quote, ct);
+            // Validated above: Author and Text are non-blank here.
+            var created = await creation.CreateAsync(request.Author!, request.Text!, ct);
             logger.LogInformation("POST /api/quotes created quote {QuoteId}", created.Id);
 
             return Results.Created($"/api/quotes/{created.Id}", created);

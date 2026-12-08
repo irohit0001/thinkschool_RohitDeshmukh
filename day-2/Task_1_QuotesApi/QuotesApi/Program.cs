@@ -5,6 +5,15 @@ using QuotesApi.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Fail fast on lifetime mistakes in Development: ValidateScopes rejects a singleton that
+// captures a scoped service; ValidateOnBuild checks every registration can be constructed.
+builder.Host.UseDefaultServiceProvider((context, options) =>
+{
+    var isDevelopment = context.HostingEnvironment.IsDevelopment();
+    options.ValidateScopes = isDevelopment;
+    options.ValidateOnBuild = isDevelopment;
+});
+
 builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
