@@ -178,17 +178,17 @@ public sealed class OrderRefactorTests
 
     // Test: payment authorization strategy rejects failed or unauthorized payment
     [Fact]
-    public async Task Unit_PaymentAuthorizationError_ReturnsPaymentTokenValidationError()
+    public async Task Unit_DeclinedPayment_ReturnsPaymentTokenValidationError()
     {
-        var request = CreateRequest("payment-error@example.com", 1);
-        request.PaymentToken = "error_gateway";
+        var request = CreateRequest("declined@example.com", 1);
+        request.PaymentToken = "declined_card";
         var repository = CreateRepository(stock: 2);
 
         var result = await CreateService(repository)
             .CreateOrderAsync(request, CancellationToken.None);
 
         Assert.False(result.IsValid);
-        Assert.Contains("PaymentToken", result.ValidationErrors!.Keys);
+        Assert.Contains("Payment declined.", result.ValidationErrors!["PaymentToken"]);
         Assert.Equal(2, repository.Products[1].Stock);
     }
 
