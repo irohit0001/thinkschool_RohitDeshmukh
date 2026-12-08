@@ -147,6 +147,51 @@ public sealed class OrderRefactorTests
         Assert.Equal(2, repository.Products[1].Stock);
     }
 
+    // Test: validation rejects orders with negative quantity
+    [Fact]
+    public async Task Unit_NegativeQuantity_ReturnsValidationErrorWithoutPersistingOrder()
+    {
+        var repository = CreateRepository(stock: 5);
+        var result = await CreateService(repository)
+            .CreateOrderAsync(CreateRequest("negative-quantity@example.com", -1), CancellationToken.None);
+
+        Assert.False(result.IsValid);
+        Assert.Contains("Lines", result.ValidationErrors!.Keys);
+        Assert.Contains("quantity from 1 to 99", string.Join(" ", result.ValidationErrors["Lines"]));
+        Assert.Empty(repository.Customers);
+        Assert.Empty(repository.SavedWriteSets);
+    }
+
+    // Test: payment authorization strategy rejects null or missing payment details
+    [Fact]
+    public async Task Unit_NullPaymentDetails_ReturnsPaymentTokenValidationError()
+    {
+        var request = CreateRequest("null-payment@example.com", 1);
+        request.PaymentToken = null;
+
+        var result = await CreateService(new FakeOrderRepository())
+            .CreateOrderAsync(request, CancellationToken.None);
+
+        Assert.False(result.IsValid);
+        Assert.Contains("PaymentToken", result.ValidationErrors!.Keys);
+    }
+
+    // Test: payment authorization strategy rejects failed or unauthorized payment
+    [Fact]
+    public async Task Unit_PaymentAuthorizationError_ReturnsPaymentTokenValidationError()
+    {
+        var request = CreateRequest("payment-error@example.com", 1);
+        request.PaymentToken = "error_gateway";
+        var repository = CreateRepository(stock: 2);
+
+        var result = await CreateService(repository)
+            .CreateOrderAsync(request, CancellationToken.None);
+
+        Assert.False(result.IsValid);
+        Assert.Contains("PaymentToken", result.ValidationErrors!.Keys);
+        Assert.Equal(2, repository.Products[1].Stock);
+    }
+
     [Fact]
     public async Task Integration_WebApplicationFactory_PostOrder_ReturnsCreatedWithTypedContract()
     {
@@ -266,4 +311,6 @@ public sealed class OrderRefactorTests
             return Task.CompletedTask;
         }
     }
+
+    
 }
