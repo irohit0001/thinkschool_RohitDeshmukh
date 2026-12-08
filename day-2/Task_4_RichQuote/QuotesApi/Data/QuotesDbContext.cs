@@ -1,0 +1,78 @@
+using Microsoft.EntityFrameworkCore;
+using QuotesApi.Domain.Collections;
+using QuotesApi.Models;
+
+namespace QuotesApi.Data;
+
+public class QuotesDbContext(DbContextOptions<QuotesDbContext> options) : DbContext(options)
+{
+    public DbSet<Quote> Quotes => Set<Quote>();
+    public DbSet<Collection> Collections => Set<Collection>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<Quote>(entity =>
+        {
+            entity.ToTable("Quotes");
+            entity.HasKey(q => q.Id);
+
+            entity.Property(q => q.Author)
+                .IsRequired()
+                .HasMaxLength(200);
+
+            entity.Property(q => q.Text)
+                .IsRequired()
+                .HasMaxLength(2000);
+
+            entity.Property(q => q.CreatedAt)
+                .IsRequired();
+
+            entity.HasIndex(q => q.CreatedAt);
+        });
+
+        modelBuilder.Entity<Collection>(entity =>
+        {
+            entity.ToTable("Collections");
+            entity.HasKey(c => c.Id);
+            entity.Property(c => c.Id).ValueGeneratedNever();
+
+            entity.Property(c => c.Name)
+                .IsRequired()
+                .HasMaxLength(Collection.NameMaxStorageLength);
+
+            entity.Property(c => c.OwnerId)
+                .IsRequired()
+                .HasMaxLength(Collection.OwnerIdMaxLength);
+
+            entity.HasIndex(c => c.OwnerId);
+
+            // Optimistic concurrency: UPDATE ... WHERE Id = @id AND Version = @loadedVersion.
+            // Every aggregate change bumps Version, so item-only changes still touch the root row.
+            entity.Property(c => c.Version).IsConcurrencyToken();
+
+            // CollectionItem is a value object: owned by Collection, stored in its own table,
+            // with no identity outside its collection. No FK to Quotes: aggregates reference
+            // each other by id only, so deleting a quote never mutates a collection behind its back.
+            entity.OwnsMany(c => c.Items, items =>
+            {
+                items.ToTable("CollectionItems");
+                items.WithOwner().HasForeignKey("CollectionId");
+
+                // Composite key doubles as a DB-level guard against duplicate quotes.
+                items.HasKey("CollectionId", nameof(CollectionItem.QuoteId));
+                items.Property(i => i.QuoteId).ValueGeneratedNever();
+                // SQLite stores DateTime as text without a Kind; mark values read back as UTC
+                // so they serialize with a 'Z' exactly like freshly added ones.
+                items.Property(i => i.AddedAt)
+                    .IsRequired()
+                    .HasConversion(
+                        v => v,
+                        v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+            });
+
+            entity.Navigation(c => c.Items).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+    }
+}
