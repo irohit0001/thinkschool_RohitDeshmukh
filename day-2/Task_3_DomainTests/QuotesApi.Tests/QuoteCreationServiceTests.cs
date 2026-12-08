@@ -1,0 +1,51 @@
+using QuotesApi.Application;
+using QuotesApi.Tests.Fakes;
+
+namespace QuotesApi.Tests;
+
+public class QuoteCreationServiceTests
+{
+    private static readonly DateTimeOffset FixedTime =
+        new(2026, 12, 8, 10, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task CreateAsync_StampsQuoteWithInjectedClockTime()
+    {
+        var clock = new FakeClock { UtcNow = FixedTime };
+        var repository = new InMemoryQuoteRepository();
+        var service = new QuoteCreationService(repository, clock);
+
+        var quote = await service.CreateAsync("Ada Lovelace", "That brain of mine is something more than merely mortal.", CancellationToken.None);
+
+        Assert.Equal(FixedTime.UtcDateTime, quote.CreatedAt);
+        Assert.Equal(DateTimeKind.Utc, quote.CreatedAt.Kind);
+        Assert.Same(quote, Assert.Single(repository.Saved));
+    }
+
+    [Fact]
+    public async Task CreateAsync_ReadsClockOnEveryCall_SoAdvancingTheClockChangesTheTimestamp()
+    {
+        var clock = new FakeClock { UtcNow = FixedTime };
+        var service = new QuoteCreationService(new InMemoryQuoteRepository(), clock);
+
+        var first = await service.CreateAsync("Author", "First quote", CancellationToken.None);
+        clock.UtcNow = FixedTime.AddMinutes(5);
+        var second = await service.CreateAsync("Author", "Second quote", CancellationToken.None);
+
+        Assert.Equal(FixedTime.UtcDateTime, first.CreatedAt);
+        Assert.Equal(FixedTime.AddMinutes(5).UtcDateTime, second.CreatedAt);
+    }
+
+    [Fact]
+    public async Task CreateAsync_TrimsAuthorAndText()
+    {
+        var service = new QuoteCreationService(
+            new InMemoryQuoteRepository(),
+            new FakeClock { UtcNow = FixedTime });
+
+        var quote = await service.CreateAsync("  Ada  ", "  Some text  ", CancellationToken.None);
+
+        Assert.Equal("Ada", quote.Author);
+        Assert.Equal("Some text", quote.Text);
+    }
+}
