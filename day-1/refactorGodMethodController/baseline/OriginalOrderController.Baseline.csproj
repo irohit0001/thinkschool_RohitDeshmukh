@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!--
+    RED-baseline host for the ORIGINAL AI-generated controller (commit 64c0278).
+    The C# sources in generated/ are produced by prepare-baseline.sh from git history;
+    run that script before building this project. Package references mirror the
+    original refactorGodMethodController.csproj at 64c0278.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>RefactorGodMethodController</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" />
+  </ItemGroup>
+</Project>

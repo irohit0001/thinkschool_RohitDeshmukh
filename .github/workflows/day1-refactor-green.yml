@@ -1,0 +1,61 @@
+name: Day 1 - GREEN (refactored OrderController)
+
+# Builds the refactored solution and runs every test project in it: the existing unit/component/
+# integration tests plus the behavioural regression tests. This workflow must stay green; any failing
+# test fails the run.
+on:
+  push:
+    paths:
+      - "day-1/refactorGodMethodController/**"
+      - ".github/workflows/day1-refactor-green.yml"
+  pull_request:
+    paths:
+      - "day-1/refactorGodMethodController/**"
+      - ".github/workflows/day1-refactor-green.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  PROJECT_DIR: day-1/refactorGodMethodController
+
+jobs:
+  test-refactored:
+    name: Refactored implementation (expected GREEN)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.PROJECT_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore OrderRefactor.slnx
+
+      - name: Build
+        run: dotnet build OrderRefactor.slnx --configuration Release --no-restore
+
+      - name: Test (unit, component, integration, regression)
+        run: >
+          dotnet test OrderRefactor.slnx --configuration Release --no-build
+          --logger trx --logger "console;verbosity=normal"
+          --results-directory TestResults/green
+
+      - name: Summarize test results
+        if: always()
+        run: python3 ci/trx-summary.py TestResults/green "GREEN - refactored implementation" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload TRX results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: day1-green-refactored-trx
+          path: ${{ env.PROJECT_DIR }}/TestResults/green/**/*.trx
+          if-no-files-found: warn
