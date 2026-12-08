@@ -106,7 +106,7 @@ public sealed class CollectionCancellationTests : IAsyncLifetime
     {
         var quoteResponse = await _client.PostAsJsonAsync("/api/quotes", new QuoteInputRequest("Ada", "Some text"));
         quoteResponse.EnsureSuccessStatusCode();
-        var quote = await quoteResponse.Content.ReadFromJsonAsync<Quote>();
+        var quote = await quoteResponse.Content.ReadFromJsonAsync<CreatedQuote>();
 
         var collectionResponse = await _client.PostAsJsonAsync(
             "/api/collections",
@@ -116,4 +116,7 @@ public sealed class CollectionCancellationTests : IAsyncLifetime
 
         return (collection!.Id, quote!.Id);
     }
+
+    // Quote has private setters, so read only the id from the POST response.
+    private sealed record CreatedQuote(int Id);
 }

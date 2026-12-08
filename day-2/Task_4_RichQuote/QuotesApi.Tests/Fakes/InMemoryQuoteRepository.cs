@@ -5,26 +5,27 @@ namespace QuotesApi.Tests.Fakes;
 
 /// <summary>
 /// Minimal in-memory IQuoteRepository so QuoteCreationService can be unit tested without a database.
+/// Quote.Id has a private setter, so ids are the dictionary keys here.
 /// </summary>
 public sealed class InMemoryQuoteRepository : IQuoteRepository
 {
-    private readonly List<Quote> _quotes = [];
+    private readonly Dictionary<int, Quote> _quotes = [];
+    private int _nextId;
 
-    public IReadOnlyList<Quote> Saved => _quotes;
+    public IReadOnlyList<Quote> Saved => _quotes.Values.ToList();
 
     public Task<IReadOnlyList<Quote>> GetPagedAsync(int page, int size, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<Quote>>(_quotes.Skip((page - 1) * size).Take(size).ToList());
+        Task.FromResult<IReadOnlyList<Quote>>(_quotes.Values.Skip((page - 1) * size).Take(size).ToList());
 
     public Task<Quote?> GetByIdAsync(int id, CancellationToken ct) =>
-        Task.FromResult(_quotes.FirstOrDefault(q => q.Id == id));
+        Task.FromResult(_quotes.GetValueOrDefault(id));
 
     public Task<Quote> AddAsync(Quote quote, CancellationToken ct)
     {
-        quote.Id = _quotes.Count + 1;
-        _quotes.Add(quote);
+        _quotes[++_nextId] = quote;
         return Task.FromResult(quote);
     }
 
     public Task<bool> DeleteAsync(int id, CancellationToken ct) =>
-        Task.FromResult(_quotes.RemoveAll(q => q.Id == id) > 0);
+        Task.FromResult(_quotes.Remove(id));
 }
