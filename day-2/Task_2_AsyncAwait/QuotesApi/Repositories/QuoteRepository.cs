@@ -11,7 +11,7 @@ public sealed class QuoteRepository(
     public async Task<IReadOnlyList<Quote>> GetPagedAsync(
         int page,
         int size,
-        CancellationToken ct = default
+        CancellationToken ct
     )
     {
         var safePage = Math.Max(1, page);
@@ -33,14 +33,14 @@ public sealed class QuoteRepository(
         return quotes;
     }
 
-    public async Task<Quote?> GetByIdAsync(int id, CancellationToken ct = default)
+    public async Task<Quote?> GetByIdAsync(int id, CancellationToken ct)
     {
         return await db.Quotes
             .AsNoTracking()
             .FirstOrDefaultAsync(q => q.Id == id, ct);
     }
 
-    public async Task<Quote> AddAsync(Quote quote, CancellationToken ct = default)
+    public async Task<Quote> AddAsync(Quote quote, CancellationToken ct)
     {
         db.Quotes.Add(quote);
         await db.SaveChangesAsync(ct);
@@ -49,7 +49,7 @@ public sealed class QuoteRepository(
         return quote;
     }
 
-    public async Task<bool> DeleteAsync(int id, CancellationToken ct = default)
+    public async Task<bool> DeleteAsync(int id, CancellationToken ct)
     {
         var existing = await db.Quotes.FirstOrDefaultAsync(q => q.Id == id, ct);
         if (existing is null)

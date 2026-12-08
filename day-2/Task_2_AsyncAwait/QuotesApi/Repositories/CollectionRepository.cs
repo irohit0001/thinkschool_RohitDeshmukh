@@ -10,7 +10,7 @@ public sealed class CollectionRepository(
     QuotesDbContext db,
     ILogger<CollectionRepository> logger) : ICollectionRepository
 {
-    public async Task<Collection?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    public async Task<Collection?> GetByIdAsync(Guid id, CancellationToken ct)
     {
         // Tracked on purpose: callers load the aggregate to mutate it. Owned items load automatically.
         return await db.Collections.FirstOrDefaultAsync(c => c.Id == id, ct);
@@ -18,14 +18,14 @@ public sealed class CollectionRepository(
 
     public async Task<IReadOnlyList<Collection>> GetContainingQuoteAsync(
         int quoteId,
-        CancellationToken ct = default)
+        CancellationToken ct)
     {
         return await db.Collections
             .Where(c => c.Items.Any(i => i.QuoteId == quoteId))
             .ToListAsync(ct);
     }
 
-    public async Task AddAsync(Collection collection, CancellationToken ct = default)
+    public async Task AddAsync(Collection collection, CancellationToken ct)
     {
         db.Collections.Add(collection);
         await db.SaveChangesAsync(ct);
@@ -36,7 +36,7 @@ public sealed class CollectionRepository(
             collection.OwnerId);
     }
 
-    public async Task UpdateAsync(Collection collection, CancellationToken ct = default)
+    public async Task UpdateAsync(Collection collection, CancellationToken ct)
     {
         // Do NOT call db.Update(collection): new CollectionItems already have their key
         // (CollectionId + QuoteId) set, so Update would mark them Modified instead of Added.
@@ -74,7 +74,7 @@ public sealed class CollectionRepository(
             collection.Items.Count);
     }
 
-    public async Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
+    public async Task<bool> DeleteAsync(Guid id, CancellationToken ct)
     {
         var existing = await db.Collections.FirstOrDefaultAsync(c => c.Id == id, ct);
         if (existing is null)

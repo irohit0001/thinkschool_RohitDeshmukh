@@ -9,7 +9,7 @@ namespace QuotesApi.Application;
 /// </summary>
 public sealed class QuoteCreationService(IQuoteRepository quotes, IClock clock)
 {
-    public Task<Quote> CreateAsync(string author, string text, CancellationToken ct = default)
+    public Task<Quote> CreateAsync(string author, string text, CancellationToken ct)
     {
         var quote = new Quote
         {

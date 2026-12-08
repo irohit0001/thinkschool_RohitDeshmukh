@@ -23,6 +23,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICollectionRepository, CollectionRepository>();
         services.AddScoped<QuoteDeletionService>();
         services.AddScoped<QuoteCreationService>();
+        services.AddScoped<CollectionService>();
 
         // Transient: stateless and cheap, a new instance every time it is resolved.
         services.AddTransient<QuoteInputValidator>();

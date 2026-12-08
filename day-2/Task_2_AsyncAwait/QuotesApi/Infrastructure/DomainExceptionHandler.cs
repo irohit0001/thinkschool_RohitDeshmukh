@@ -30,6 +30,8 @@ public sealed class DomainExceptionHandler(
                 or DomainErrorCode.ConcurrencyConflict
                 => (StatusCodes.Status409Conflict, "Conflict"),
             DomainErrorCode.ItemNotFound
+                or DomainErrorCode.CollectionNotFound
+                or DomainErrorCode.QuoteNotFound
                 => (StatusCodes.Status404NotFound, "Not found"),
             _ => (StatusCodes.Status400BadRequest, "Domain rule violated")
         };

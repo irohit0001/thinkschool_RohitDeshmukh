@@ -14,7 +14,7 @@ public sealed class QuoteDeletionService(
     ICollectionRepository collections,
     ILogger<QuoteDeletionService> logger)
 {
-    public async Task<bool> DeleteAsync(int quoteId, CancellationToken ct = default)
+    public async Task<bool> DeleteAsync(int quoteId, CancellationToken ct)
     {
         if (await quotes.GetByIdAsync(quoteId, ct) is null)
         {

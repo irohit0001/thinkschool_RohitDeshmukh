@@ -7,6 +7,8 @@ public enum DomainErrorCode
     CollectionFull,
     DuplicateQuote,
     ItemNotFound,
+    CollectionNotFound,
+    QuoteNotFound,
     ConcurrencyConflict
 }
 

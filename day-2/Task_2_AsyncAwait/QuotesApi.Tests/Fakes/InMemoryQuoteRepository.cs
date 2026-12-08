@@ -12,19 +12,19 @@ public sealed class InMemoryQuoteRepository : IQuoteRepository
 
     public IReadOnlyList<Quote> Saved => _quotes;
 
-    public Task<IReadOnlyList<Quote>> GetPagedAsync(int page, int size, CancellationToken ct = default) =>
+    public Task<IReadOnlyList<Quote>> GetPagedAsync(int page, int size, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<Quote>>(_quotes.Skip((page - 1) * size).Take(size).ToList());
 
-    public Task<Quote?> GetByIdAsync(int id, CancellationToken ct = default) =>
+    public Task<Quote?> GetByIdAsync(int id, CancellationToken ct) =>
         Task.FromResult(_quotes.FirstOrDefault(q => q.Id == id));
 
-    public Task<Quote> AddAsync(Quote quote, CancellationToken ct = default)
+    public Task<Quote> AddAsync(Quote quote, CancellationToken ct)
     {
         quote.Id = _quotes.Count + 1;
         _quotes.Add(quote);
         return Task.FromResult(quote);
     }
 
-    public Task<bool> DeleteAsync(int id, CancellationToken ct = default) =>
+    public Task<bool> DeleteAsync(int id, CancellationToken ct) =>
         Task.FromResult(_quotes.RemoveAll(q => q.Id == id) > 0);
 }
