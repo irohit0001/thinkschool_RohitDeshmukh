@@ -23,7 +23,11 @@ typed results, and tests.
 | Run | Implementation | Workflow | Result |
 |---|---|---|---|
 | **RED** (before) | Original controller from commit `64c0278` | [`day1-baseline-red.yml`](../../.github/workflows/day1-baseline-red.yml) | ❌ [run #48003179653](https://github.com/thinkbridge-rnd/thinkschool_RohitDeshmukh/actions/runs/48003179653): 1 passed, 5 failed (expected), commit `731deba`, branch `day1-red-baseline` |
-| **GREEN** (after) | Refactored solution | [`day1-refactor-green.yml`](../../.github/workflows/day1-refactor-green.yml) | _pending: link added after the first CI run_ |
+| **GREEN** (after) | Refactored solution | [`day1-refactor-green.yml`](../../.github/workflows/day1-refactor-green.yml) | ✅ [run #48003656333](https://github.com/thinkbridge-rnd/thinkschool_RohitDeshmukh/actions/runs/48003656333): 14 passed (8 + 6), commit `35fefed`, branch `day1-red-green-evidence` |
+
+The two runs tested the same application and test code. Commits `731deba` and `35fefed` differ only in this
+README. The badge above shows the GREEN workflow's status on the default branch, so it reads "no status" until
+this work is merged into `main`.
 
 Both workflows write TRX files, upload them as artifacts (`day1-red-original-trx` and
 `day1-green-refactored-trx`) even when tests fail, and print a pass/fail table in the run summary.
