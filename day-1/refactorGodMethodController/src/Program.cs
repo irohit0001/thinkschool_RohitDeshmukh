@@ -12,6 +12,7 @@ builder.Services.AddDbContext<OrdersDbContext>(options =>
         ?? "Data Source=orders.db"));
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddScoped<IPaymentAuthorizationStrategy, DefaultPaymentAuthorizationStrategy>();
 builder.Services.Configure<OrderPricingOptions>(builder.Configuration.GetSection("OrderPricing"));
 
 var app = builder.Build();

@@ -195,7 +195,7 @@ public sealed class OrderRefactorTests
             BulkSurcharge = 5m,
             BulkItemThreshold = 20,
             ManualApprovalLimit = 5000m
-        }));
+        }), new DefaultPaymentAuthorizationStrategy());
 
     private static OrdersDbContext CreateSqliteContext(string dbName)
     {

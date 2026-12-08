@@ -7,7 +7,8 @@ namespace RefactorGodMethodController.Services;
 public sealed class OrderService(
     IOrderRepository repository,
     ILogger<OrderService> logger,
-    IOptions<OrderPricingOptions> pricingOptions) : IOrderService
+    IOptions<OrderPricingOptions> pricingOptions,
+    IPaymentAuthorizationStrategy paymentAuthorization) : IOrderService
 {
     private static readonly HashSet<string> SupportedCurrencies = ["USD", "CAD", "EUR"];
     private readonly OrderPricingOptions pricing = pricingOptions.Value;
@@ -242,37 +243,16 @@ public sealed class OrderService(
         if (errors.Count > 0)
             return Fail(errors);
 
-        var paymentAuthorized = false;
-        var paymentStatus = "pending";
-        var paymentReference = "";
-
-        if (request.PaymentMethod == "invoice" && customer.IsBusiness)
-        {
-            paymentAuthorized = true;
-            paymentStatus = "invoice";
-        }
-        else if (shippingMethod == "pickup" && request.PaymentToken is null)
-        {
-            paymentAuthorized = true;
-            paymentStatus = "pay_at_pickup";
-        }
-        else if (request.PaymentToken!.StartsWith("declined", StringComparison.OrdinalIgnoreCase))
-        {
-            AddError(nameof(request.PaymentToken), "Payment declined.");
-        }
-        else if (request.PaymentToken.StartsWith("error", StringComparison.OrdinalIgnoreCase))
-        {
-            AddError(nameof(request.PaymentToken), "Payment processor error.");
-        }
-        else
-        {
-            paymentAuthorized = true;
-            paymentStatus = "authorized";
-            paymentReference = Guid.NewGuid().ToString("N");
-        }
+        var payment = paymentAuthorization.Authorize(request, customer, shippingMethod);
+        if (payment.ErrorMessage is not null)
+            AddError(nameof(request.PaymentToken), payment.ErrorMessage);
 
         if (errors.Count > 0)
             return Fail(errors);
+
+        var paymentAuthorized = payment.IsAuthorized;
+        var paymentStatus = payment.Status;
+        var paymentReference = payment.Reference;
 
         var now = DateTime.UtcNow;
         var dailyCount = await repository.GetOrderCountForDateAsync(now, ct);
