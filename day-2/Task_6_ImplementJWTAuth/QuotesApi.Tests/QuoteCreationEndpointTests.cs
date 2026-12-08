@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using QuotesApi.Endpoints;
+using QuotesApi.Tests.Auth;
 
 namespace QuotesApi.Tests;
 
@@ -17,12 +18,12 @@ public sealed class QuoteCreationEndpointTests : IAsyncLifetime
     private WebApplicationFactory<Program> _factory = null!;
     private HttpClient _client = null!;
 
-    public Task InitializeAsync()
+    public async Task InitializeAsync()
     {
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            builder.UseSetting("ConnectionStrings:DefaultConnection", $"Data Source={_dbPath}"));
+            builder.UseTestJwt().UseSetting("ConnectionStrings:DefaultConnection", $"Data Source={_dbPath}"));
         _client = _factory.CreateClient();
-        return Task.CompletedTask;
+        await _client.AuthenticateAsync(_factory);
     }
 
     public async Task DisposeAsync()

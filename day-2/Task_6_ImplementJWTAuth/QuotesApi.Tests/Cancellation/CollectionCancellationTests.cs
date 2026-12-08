@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using QuotesApi.Data;
 using QuotesApi.Endpoints;
+using QuotesApi.Tests.Auth;
 using QuotesApi.Models;
 
 namespace QuotesApi.Tests.Cancellation;
@@ -26,11 +27,11 @@ public sealed class CollectionCancellationTests : IAsyncLifetime
     private WebApplicationFactory<Program> _factory = null!;
     private HttpClient _client = null!;
 
-    public Task InitializeAsync()
+    public async Task InitializeAsync()
     {
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
-            builder.UseSetting("ConnectionStrings:DefaultConnection", $"Data Source={_dbPath}");
+            builder.UseTestJwt().UseSetting("ConnectionStrings:DefaultConnection", $"Data Source={_dbPath}");
             builder.ConfigureServices(services =>
             {
                 services.ConfigureDbContext<QuotesDbContext>(options => options.AddInterceptors(_interceptor));
@@ -39,7 +40,7 @@ public sealed class CollectionCancellationTests : IAsyncLifetime
             });
         });
         _client = _factory.CreateClient();
-        return Task.CompletedTask;
+        await _client.AuthenticateAsync(_factory);
     }
 
     public async Task DisposeAsync()

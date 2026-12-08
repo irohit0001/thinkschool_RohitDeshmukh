@@ -57,7 +57,7 @@ public static class QuoteEndpoints
             logger.LogInformation("POST /api/quotes created quote {QuoteId}", created.Id);
 
             return Results.Created($"/api/quotes/{created.Id}", created);
-        });
+        }).RequireAuthorization();
 
         group.MapGet("/{id:int}", async Task<IResult> (
             int id,
@@ -90,7 +90,7 @@ public static class QuoteEndpoints
 
             logger.LogInformation("DELETE /api/quotes/{QuoteId} succeeded", id);
             return Results.NoContent();
-        });
+        }).RequireAuthorization();
 
         return app;
     }

@@ -8,6 +8,7 @@ public class QuotesDbContext(DbContextOptions<QuotesDbContext> options) : DbCont
 {
     public DbSet<Quote> Quotes => Set<Quote>();
     public DbSet<Collection> Collections => Set<Collection>();
+    public DbSet<User> Users => Set<User>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -37,6 +38,16 @@ public class QuotesDbContext(DbContextOptions<QuotesDbContext> options) : DbCont
             entity.HasQueryFilter(q => !q.IsDeleted);
 
             entity.HasIndex(q => q.CreatedAt);
+        });
+
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.ToTable("Users");
+            entity.HasKey(u => u.Id);
+            entity.Property(u => u.Email).IsRequired().HasMaxLength(User.EmailMaxLength);
+            entity.HasIndex(u => u.Email).IsUnique();
+            entity.Property(u => u.PasswordHash).IsRequired();
+            entity.Property(u => u.RefreshTokenHash).HasMaxLength(64);
         });
 
         modelBuilder.Entity<Collection>(entity =>

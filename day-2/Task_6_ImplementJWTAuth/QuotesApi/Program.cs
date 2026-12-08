@@ -31,8 +31,28 @@ using (var scope = app.Services.CreateScope())
     logger.LogInformation("Applying EF Core SQLite migrations on startup");
     // Ctrl+C during a slow migration should stop it, not wait for it to finish.
     await db.Database.MigrateAsync(app.Lifetime.ApplicationStopping);
+
+    // Dev convenience: no register endpoint exists, so seed one user from configuration
+    // (user-secrets Seed:Email / Seed:Password). Nothing is hardcoded.
+    var seedEmail = app.Configuration["Seed:Email"]?.Trim().ToLowerInvariant();
+    var seedPassword = app.Configuration["Seed:Password"];
+    if (app.Environment.IsDevelopment() && !string.IsNullOrEmpty(seedEmail) && !string.IsNullOrEmpty(seedPassword)
+        && !await db.Users.AnyAsync(u => u.Email == seedEmail, app.Lifetime.ApplicationStopping))
+    {
+        db.Users.Add(new QuotesApi.Models.User
+        {
+            Email = seedEmail,
+            PasswordHash = BCrypt.Net.BCrypt.EnhancedHashPassword(seedPassword),
+        });
+        await db.SaveChangesAsync(app.Lifetime.ApplicationStopping);
+        logger.LogInformation("Seeded development user");
+    }
 }
 
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapAuthEndpoints();
 app.MapQuoteEndpoints();
 app.MapCollectionEndpoints();
 
