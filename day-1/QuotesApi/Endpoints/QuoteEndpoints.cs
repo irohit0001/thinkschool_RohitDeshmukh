@@ -1,3 +1,4 @@
+using QuotesApi.Application;
 using QuotesApi.Models;
 using QuotesApi.Repositories;
 
@@ -82,11 +83,11 @@ public static class QuoteEndpoints
 
         group.MapDelete("/{id:int}", async Task<IResult> (
             int id,
-            IQuoteRepository repository,
+            QuoteDeletionService deletion,
             ILogger<QuoteEndpointsLogCategory> logger,
             CancellationToken ct) =>
         {
-            var deleted = await repository.DeleteAsync(id, ct);
+            var deleted = await deletion.DeleteAsync(id, ct);
             if (!deleted)
             {
                 logger.LogInformation("DELETE /api/quotes/{QuoteId} not found", id);

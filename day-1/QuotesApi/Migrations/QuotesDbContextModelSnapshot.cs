@@ -17,6 +17,32 @@ namespace QuotesApi.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.0");
 
+            modelBuilder.Entity("QuotesApi.Domain.Collections.Collection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(640)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("Collections", (string)null);
+                });
+
             modelBuilder.Entity("QuotesApi.Models.Quote", b =>
                 {
                     b.Property<int>("Id")
@@ -41,6 +67,30 @@ namespace QuotesApi.Migrations
                     b.HasIndex("CreatedAt");
 
                     b.ToTable("Quotes", (string)null);
+                });
+
+            modelBuilder.Entity("QuotesApi.Domain.Collections.Collection", b =>
+                {
+                    b.OwnsMany("QuotesApi.Domain.Collections.CollectionItem", "Items", b1 =>
+                        {
+                            b1.Property<Guid>("CollectionId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<int>("QuoteId")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<DateTime>("AddedAt")
+                                .HasColumnType("TEXT");
+
+                            b1.HasKey("CollectionId", "QuoteId");
+
+                            b1.ToTable("CollectionItems", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("CollectionId");
+                        });
+
+                    b.Navigation("Items");
                 });
 #pragma warning restore 612, 618
         }

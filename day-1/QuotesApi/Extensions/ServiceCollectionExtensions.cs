@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using QuotesApi.Application;
 using QuotesApi.Data;
+using QuotesApi.Infrastructure;
 using QuotesApi.Repositories;
 
 namespace QuotesApi.Extensions;
@@ -17,7 +19,12 @@ public static class ServiceCollectionExtensions
             options.UseSqlite(connectionString));
 
         services.AddScoped<IQuoteRepository, QuoteRepository>();
+        services.AddScoped<ICollectionRepository, CollectionRepository>();
+        services.AddScoped<QuoteDeletionService>();
 
+        services.AddSingleton(TimeProvider.System);
+
+        services.AddExceptionHandler<DomainExceptionHandler>();
         services.AddProblemDetails();
 
         return services;
