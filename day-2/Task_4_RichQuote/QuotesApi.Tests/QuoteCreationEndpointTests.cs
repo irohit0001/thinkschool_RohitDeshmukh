@@ -63,4 +63,19 @@ public sealed class QuoteCreationEndpointTests : IAsyncLifetime
         Assert.Equal(200, body.GetProperty("author").GetString()!.Length);
         Assert.Equal(text, body.GetProperty("text").GetString());
     }
+
+    [Fact]
+    public async Task Post_WithBlankAuthorAndTooLongText_ReportsOnlyTheAuthorError()
+    {
+        // Documents current behavior: the validator returns early on a blank field,
+        // so Quote.Create never runs and the text-length error is not reported.
+        var response = await _client.PostAsJsonAsync(
+            "/api/quotes",
+            new QuoteInputRequest(" ", new string('x', 1001)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var errors = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors");
+        Assert.True(errors.TryGetProperty("Author", out _));
+        Assert.False(errors.TryGetProperty("Text", out _));
+    }
 }

@@ -12,6 +12,30 @@ public class QuoteInvariantTests
 {
     private static readonly DateTimeOffset CreatedAt = new(2026, 12, 8, 10, 0, 0, TimeSpan.Zero);
 
+    // ---- Two-argument factory ----
+
+    [Fact]
+    public void Create_WithoutTimestamp_StampsCurrentUtcTime()
+    {
+        var before = DateTime.UtcNow;
+
+        var result = Quote.Create("  Ada  ", "  Some text  ");
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Author.Should().Be("Ada");
+        result.Value.Text.Should().Be("Some text");
+        result.Value.CreatedAt.Should().BeOnOrAfter(before).And.BeOnOrBefore(DateTime.UtcNow);
+    }
+
+    [Fact]
+    public void Create_WithoutTimestamp_EnforcesTheSameRules()
+    {
+        var result = Quote.Create("Ada", new string('x', 1001));
+
+        result.IsFailure.Should().BeTrue();
+        result.Errors.Should().ContainSingle(e => e.Code == DomainErrorCode.InvalidText);
+    }
+
     // ---- Text: 1-1000 chars ----
 
     [Theory]

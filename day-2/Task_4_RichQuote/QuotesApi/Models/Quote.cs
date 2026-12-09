@@ -26,6 +26,13 @@ public class Quote
     private Quote() { }
 
     /// <summary>
+    /// Creates a quote stamped with the current UTC time. Use the overload taking
+    /// <c>createdAt</c> when the caller must control the timestamp (tests, injected clock).
+    /// </summary>
+    public static Result<Quote> Create(string? author, string? text) =>
+        Create(author, text, DateTimeOffset.UtcNow);
+
+    /// <summary>
     /// Creates a quote, trimming author and text. Returns the quote, or every broken rule at once
     /// (so a caller can report a bad author and a bad text in the same response). Never throws for
     /// bad input.
