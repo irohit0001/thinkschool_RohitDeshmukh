@@ -15,8 +15,26 @@ public static class ServiceCollectionExtensions
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? "Data Source=quotes.db";
 
+        // Database:Provider picks the engine. SQLite stays the default so local dev needs nothing installed;
+        // CI runs the integration tests against a real SQL Server container (see QuotesApi.Tests.Integration).
+        var provider = configuration["Database:Provider"] ?? DatabaseProviders.Sqlite;
         services.AddDbContext<QuotesDbContext>(options =>
-            options.UseSqlite(connectionString));
+        {
+            switch (provider)
+            {
+                case DatabaseProviders.Sqlite:
+                    options.UseSqlite(connectionString);
+                    break;
+                case DatabaseProviders.SqlServer:
+                    // SQL Server has its own migrations, kept in a separate assembly so the two sets never mix.
+                    options.UseSqlServer(connectionString, sql =>
+                        sql.MigrationsAssembly(DatabaseProviders.SqlServerMigrationsAssembly));
+                    break;
+                default:
+                    throw new InvalidOperationException(
+                        $"Unknown Database:Provider '{provider}'. Use '{DatabaseProviders.Sqlite}' or '{DatabaseProviders.SqlServer}'.");
+            }
+        });
 
         // Scoped: one instance per HTTP request, sharing that request's DbContext.
         services.AddScoped<IQuoteRepository, QuoteRepository>();
