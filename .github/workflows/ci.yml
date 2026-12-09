@@ -1,0 +1,74 @@
+name: CI
+
+# Every push to any branch, and every pull request into main.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: build-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: day-4/Task_1_CI
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --no-restore --configuration Release
+
+      # The integration tests start a real SQL Server 2022 container (Testcontainers); ubuntu-latest has Docker.
+      - name: Pull SQL Server image
+        run: docker pull mcr.microsoft.com/mssql/server:2022-latest
+
+      # Any failing test fails this step. One .trx per test project (LogFilePrefix avoids name clashes).
+      - name: Test with coverage
+        run: >
+          dotnet test --no-build --configuration Release
+          --settings coverlet.runsettings
+          --logger "trx;LogFilePrefix=test-results"
+          --collect:"XPlat Code Coverage"
+          --results-directory TestResults
+
+      # Fails the job when line coverage is below 70%.
+      - name: Check coverage threshold (70%)
+        run: ./scripts/check-coverage.sh 70
+
+      # always(): the results are most useful when something failed.
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: day-4/Task_1_CI/TestResults/**/*.trx
+          if-no-files-found: warn
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: |
+            day-4/Task_1_CI/TestResults/**/coverage.cobertura.xml
+            day-4/Task_1_CI/CoverageReport/
+          if-no-files-found: warn

@@ -1,0 +1,35 @@
+name: Day 3 Task 3 - auth tests
+
+on:
+  push:
+    paths:
+      - "day-3/Task_3_EndToEndAuth/**"
+      - ".github/workflows/day3-task3-auth-tests.yml"
+  pull_request:
+    paths:
+      - "day-3/Task_3_EndToEndAuth/**"
+      - ".github/workflows/day3-task3-auth-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: day-3/Task_3_EndToEndAuth
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # No secrets are needed: the tests create their own signing keys and SQLite databases.
+      - name: Integration tests (401, 403, 2xx, expired token, revoked refresh chain)
+        run: dotnet test QuotesApi.Tests --configuration Release
+
+      - name: Domain tests
+        run: dotnet test QuotesApi.Tests.Domain --configuration Release
