@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using QuotesApi.Application;
+using QuotesApi.Authorization;
 using QuotesApi.Domain;
 using QuotesApi.Models;
 using QuotesApi.Repositories;
@@ -33,6 +35,7 @@ public static class QuoteEndpoints
             QuoteInputRequest request,
             QuoteInputValidator validator,
             QuoteCreationService creation,
+            ClaimsPrincipal user,
             ILogger<QuoteEndpointsLogCategory> logger,
             CancellationToken ct) =>
         {
@@ -44,7 +47,7 @@ public static class QuoteEndpoints
             }
 
             // The validator only catches blanks; Quote.Create is the authority on every rule (e.g. length).
-            var result = await creation.CreateAsync(request.Author, request.Text, ct);
+            var result = await creation.CreateAsync(request.Author, request.Text, user.GetOwnerKey(), ct);
             if (result.IsFailure)
             {
                 logger.LogWarning(
@@ -57,7 +60,7 @@ public static class QuoteEndpoints
             logger.LogInformation("POST /api/quotes created quote {QuoteId}", created.Id);
 
             return Results.Created($"/api/quotes/{created.Id}", created);
-        }).RequireAuthorization();
+        }).RequireAuthorization(Policies.CanEditQuotes);
 
         group.MapGet("/{id:int}", async Task<IResult> (
             int id,
@@ -90,7 +93,7 @@ public static class QuoteEndpoints
 
             logger.LogInformation("DELETE /api/quotes/{QuoteId} succeeded", id);
             return Results.NoContent();
-        }).RequireAuthorization();
+        }).RequireAuthorization(Policies.CanEditQuotes, Policies.CanDeleteOwnQuote);
 
         return app;
     }

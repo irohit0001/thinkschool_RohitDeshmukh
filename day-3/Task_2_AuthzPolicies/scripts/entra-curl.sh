@@ -2,6 +2,7 @@
 # Calls the running API with a real Entra access token from the Azure CLI.
 # Usage: ./scripts/entra-curl.sh <api-client-id> [base-url]
 # First:  az login --tenant <tenant-id> --scope api://<api-client-id>/access_as_user
+# Writing needs the quotes.write scope or role in the token; without it the POST returns 403.
 # The token is never printed. Paste the output as proof.
 set -euo pipefail
 

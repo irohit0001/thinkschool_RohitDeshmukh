@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using QuotesApi.Domain;
 
 namespace QuotesApi.Models;
@@ -22,6 +23,10 @@ public class Quote
     public DateTime CreatedAt { get; private set; }
     public bool IsDeleted { get; private set; }
 
+    /// <summary>Who created it ("issuer|subject"). Null for quotes created before ownership. Not exposed by the API.</summary>
+    [JsonIgnore]
+    public string? OwnerId { get; private set; }
+
     // For EF Core materialization.
     private Quote() { }
 
@@ -30,7 +35,7 @@ public class Quote
     /// (so a caller can report a bad author and a bad text in the same response). Never throws for
     /// bad input.
     /// </summary>
-    public static Result<Quote> Create(string? author, string? text, DateTimeOffset createdAt)
+    public static Result<Quote> Create(string? author, string? text, DateTimeOffset createdAt, string? ownerId = null)
     {
         var trimmedAuthor = author?.Trim() ?? string.Empty;
         var trimmedText = text?.Trim() ?? string.Empty;
@@ -48,7 +53,8 @@ public class Quote
         {
             Author = trimmedAuthor,
             Text = trimmedText,
-            CreatedAt = createdAt.UtcDateTime
+            CreatedAt = createdAt.UtcDateTime,
+            OwnerId = ownerId
         };
     }
 

@@ -24,11 +24,14 @@ public static class AuthTestSupport
         return builder;
     }
 
-    public static async Task SeedUserAsync(this WebApplicationFactory<Program> factory)
+    public static async Task SeedUserAsync(
+        this WebApplicationFactory<Program> factory,
+        string email = Email,
+        string scopes = "quotes.write")
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<QuotesDbContext>();
-        db.Users.Add(new User { Email = Email, PasswordHash = BCrypt.Net.BCrypt.EnhancedHashPassword(Password) });
+        db.Users.Add(new User { Email = email, PasswordHash = BCrypt.Net.BCrypt.EnhancedHashPassword(Password), Scopes = scopes });
         await db.SaveChangesAsync();
     }
 

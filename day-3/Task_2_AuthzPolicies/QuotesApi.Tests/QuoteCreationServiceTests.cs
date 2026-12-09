@@ -16,7 +16,7 @@ public class QuoteCreationServiceTests
         var repository = new InMemoryQuoteRepository();
         var service = new QuoteCreationService(repository, clock);
 
-        var quote = (await service.CreateAsync("Ada Lovelace", "That brain of mine is something more than merely mortal.", CancellationToken.None)).Value;
+        var quote = (await service.CreateAsync("Ada Lovelace", "That brain of mine is something more than merely mortal.", null, CancellationToken.None)).Value;
 
         Assert.Equal(FixedTime.UtcDateTime, quote.CreatedAt);
         Assert.Equal(DateTimeKind.Utc, quote.CreatedAt.Kind);
@@ -29,9 +29,9 @@ public class QuoteCreationServiceTests
         var clock = new FakeClock { UtcNow = FixedTime };
         var service = new QuoteCreationService(new InMemoryQuoteRepository(), clock);
 
-        var first = (await service.CreateAsync("Author", "First quote", CancellationToken.None)).Value;
+        var first = (await service.CreateAsync("Author", "First quote", null, CancellationToken.None)).Value;
         clock.UtcNow = FixedTime.AddMinutes(5);
-        var second = (await service.CreateAsync("Author", "Second quote", CancellationToken.None)).Value;
+        var second = (await service.CreateAsync("Author", "Second quote", null, CancellationToken.None)).Value;
 
         Assert.Equal(FixedTime.UtcDateTime, first.CreatedAt);
         Assert.Equal(FixedTime.AddMinutes(5).UtcDateTime, second.CreatedAt);
@@ -44,7 +44,7 @@ public class QuoteCreationServiceTests
             new InMemoryQuoteRepository(),
             new FakeClock { UtcNow = FixedTime });
 
-        var quote = (await service.CreateAsync("  Ada  ", "  Some text  ", CancellationToken.None)).Value;
+        var quote = (await service.CreateAsync("  Ada  ", "  Some text  ", null, CancellationToken.None)).Value;
 
         Assert.Equal("Ada", quote.Author);
         Assert.Equal("Some text", quote.Text);
@@ -56,7 +56,7 @@ public class QuoteCreationServiceTests
         var repository = new InMemoryQuoteRepository();
         var service = new QuoteCreationService(repository, new FakeClock { UtcNow = FixedTime });
 
-        var result = await service.CreateAsync("  ", new string('x', 1001), CancellationToken.None);
+        var result = await service.CreateAsync("  ", new string('x', 1001), null, CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.Equal(

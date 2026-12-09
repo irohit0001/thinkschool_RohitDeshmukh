@@ -1,7 +1,9 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using QuotesApi.Authorization;
 using QuotesApi.Infrastructure;
 
 namespace QuotesApi.Extensions;
@@ -100,7 +102,10 @@ public static class AuthenticationExtensions
                         if (context.Principal?.HasClaim(c => c.Type is "scp" or "roles") != true)
                         {
                             context.Fail("The token has no scp or roles claim, so it is not an access token for this API.");
+                            return Task.CompletedTask;
                         }
+
+                        AddScopeClaims(context.Principal);
 
                         return Task.CompletedTask;
                     },
@@ -108,9 +113,21 @@ public static class AuthenticationExtensions
             });
         }
 
-        services.AddAuthorization();
-
         return services;
+    }
+
+    /// <summary>
+    /// Entra puts delegated scopes in one space-separated "scp" claim and app permissions in "roles".
+    /// Copy both into one "scope" claim each, so policies do not care which issuer was used.
+    /// </summary>
+    private static void AddScopeClaims(ClaimsPrincipal principal)
+    {
+        var scopes = principal.FindAll("scp")
+            .SelectMany(c => c.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Concat(principal.FindAll("roles").Select(c => c.Value))
+            .ToList();
+
+        ((ClaimsIdentity)principal.Identity!).AddClaims(scopes.Select(s => new Claim(Scopes.ClaimType, s)));
     }
 
     /// <summary>

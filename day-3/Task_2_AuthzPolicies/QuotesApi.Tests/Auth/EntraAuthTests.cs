@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -66,7 +67,7 @@ public sealed class EntraAuthTests : IAsyncLifetime
 
     [Fact]
     public async Task AppOnlyEntraToken_WithRoles_IsAccepted() =>
-        Assert.Equal(HttpStatusCode.Created, await PostQuoteAsync(EntraToken(claim: new Claim("roles", "Quotes.Write"))));
+        Assert.Equal(HttpStatusCode.Created, await PostQuoteAsync(EntraToken(claim: new Claim("roles", "quotes.write"))));
 
     [Fact]
     public async Task LocalToken_StillWorks_WhenEntraIsConfigured() =>
@@ -111,6 +112,49 @@ public sealed class EntraAuthTests : IAsyncLifetime
     public async Task MalformedToken_Returns401_NotAServerError() =>
         Assert.Equal(HttpStatusCode.Unauthorized, await PostQuoteAsync("not.a.token"));
 
+    [Fact]
+    public async Task EntraToken_WithoutTheWriteScope_Gets403() =>
+        Assert.Equal(HttpStatusCode.Forbidden, await PostQuoteAsync(EntraToken(claim: new Claim("scp", "access_as_user"))));
+
+    [Fact]
+    public async Task EntraUser_CanDeleteOwnQuote_ButAnotherEntraUserGets403()
+    {
+        var id = await CreateQuoteAsync(EntraToken(oid: "alice"));
+
+        Assert.Equal(HttpStatusCode.Forbidden, await DeleteQuoteAsync(id, EntraToken(oid: "bob")));
+        Assert.Equal(HttpStatusCode.NoContent, await DeleteQuoteAsync(id, EntraToken(oid: "alice")));
+    }
+
+    [Fact]
+    public async Task SameSubjectFromTheOtherIssuer_IsNotTheOwner()
+    {
+        var local = await _client.LoginAsync();
+        var localSubject = new JsonWebTokenHandler().ReadJsonWebToken(local).Subject;
+        var id = await CreateQuoteAsync(local);
+
+        Assert.Equal(HttpStatusCode.Forbidden, await DeleteQuoteAsync(id, EntraToken(oid: localSubject)));
+    }
+
+    private async Task<int> CreateQuoteAsync(string token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/quotes")
+        {
+            Content = JsonContent.Create(new QuoteInputRequest("Ada", "Text")),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+    }
+
+    private async Task<HttpStatusCode> DeleteQuoteAsync(int id, string token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete, $"/api/quotes/{id}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var response = await _client.SendAsync(request);
+        return response.StatusCode;
+    }
+
     private async Task<HttpStatusCode> PostQuoteAsync(string token)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/quotes")
@@ -128,6 +172,7 @@ public sealed class EntraAuthTests : IAsyncLifetime
         DateTime? expires = null,
         Claim? claim = null,
         SecurityKey? key = null,
+        string oid = "entra-user-1",
         string algorithm = SecurityAlgorithms.RsaSha256)
     {
         var end = expires ?? DateTime.UtcNow.AddMinutes(10);
@@ -138,7 +183,7 @@ public sealed class EntraAuthTests : IAsyncLifetime
             IssuedAt = end.AddMinutes(-15),
             NotBefore = end.AddMinutes(-15),
             Expires = end,
-            Subject = new ClaimsIdentity([claim ?? new Claim("scp", "access_as_user")]),
+            Subject = new ClaimsIdentity([claim ?? new Claim("scp", "access_as_user quotes.write"), new Claim("oid", oid)]),
             SigningCredentials = new SigningCredentials(key ?? _entraKey, algorithm),
         });
     }

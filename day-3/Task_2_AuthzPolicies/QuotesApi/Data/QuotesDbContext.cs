@@ -35,6 +35,8 @@ public class QuotesDbContext(DbContextOptions<QuotesDbContext> options) : DbCont
                 .IsRequired()
                 .HasDefaultValue(false);
 
+            entity.Property(q => q.OwnerId).HasMaxLength(512);
+
             // Soft delete: deleted quotes are invisible to every query.
             entity.HasQueryFilter(q => !q.IsDeleted);
 
@@ -48,6 +50,7 @@ public class QuotesDbContext(DbContextOptions<QuotesDbContext> options) : DbCont
             entity.Property(u => u.Email).IsRequired().HasMaxLength(User.EmailMaxLength);
             entity.HasIndex(u => u.Email).IsUnique();
             entity.Property(u => u.PasswordHash).IsRequired();
+            entity.Property(u => u.Scopes).IsRequired().HasMaxLength(512).HasDefaultValue(string.Empty);
         });
 
         modelBuilder.Entity<RefreshToken>(entity =>

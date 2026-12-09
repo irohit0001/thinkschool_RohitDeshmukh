@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
+using QuotesApi.Authorization;
 using QuotesApi.Data;
 using QuotesApi.Endpoints;
 using QuotesApi.Extensions;
@@ -19,6 +21,21 @@ builder.Services.AddInfrastructure(builder.Configuration);
 // Two token issuers: this API (internal callers) and Entra ID (SPA users). A policy scheme reads
 // the token's issuer and forwards to the matching JwtBearer handler. See AuthenticationExtensions.
 builder.Services.AddQuotesAuthentication(builder.Configuration);
+
+// Authentication says who the caller is; these policies say what they may do.
+builder.Services.AddAuthorization(options =>
+{
+    // Claim-based: the token must carry the quotes.write scope, whichever issuer signed it.
+    options.AddPolicy(Policies.CanEditQuotes, policy => policy
+        .RequireAuthenticatedUser()
+        .RequireClaim(Scopes.ClaimType, Scopes.QuotesWrite));
+
+    // Custom requirement: depends on stored data, so QuoteOwnerHandler decides it.
+    options.AddPolicy(Policies.CanDeleteOwnQuote, policy => policy
+        .RequireAuthenticatedUser()
+        .AddRequirements(new QuoteOwnerRequirement()));
+});
+builder.Services.AddScoped<IAuthorizationHandler, QuoteOwnerHandler>();
 
 var app = builder.Build();
 
@@ -47,6 +64,7 @@ using (var scope = app.Services.CreateScope())
         {
             Email = seedEmail,
             PasswordHash = BCrypt.Net.BCrypt.EnhancedHashPassword(seedPassword),
+            Scopes = Scopes.QuotesWrite,
         });
         await db.SaveChangesAsync(app.Lifetime.ApplicationStopping);
         logger.LogInformation("Seeded development user");

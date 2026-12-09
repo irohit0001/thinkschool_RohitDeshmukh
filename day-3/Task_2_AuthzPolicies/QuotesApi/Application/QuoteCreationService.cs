@@ -11,9 +11,9 @@ namespace QuotesApi.Application;
 /// </summary>
 public sealed class QuoteCreationService(IQuoteRepository quotes, IClock clock)
 {
-    public async Task<Result<Quote>> CreateAsync(string? author, string? text, CancellationToken ct)
+    public async Task<Result<Quote>> CreateAsync(string? author, string? text, string? ownerId, CancellationToken ct)
     {
-        var created = Quote.Create(author, text, clock.UtcNow);
+        var created = Quote.Create(author, text, clock.UtcNow, ownerId);
         if (created.IsFailure)
         {
             return created;
