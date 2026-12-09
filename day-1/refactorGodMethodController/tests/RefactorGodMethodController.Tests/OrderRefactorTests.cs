@@ -147,6 +147,51 @@ public sealed class OrderRefactorTests
         Assert.Equal(2, repository.Products[1].Stock);
     }
 
+    // Test: validation rejects orders with negative quantity
+    [Fact]
+    public async Task Unit_NegativeQuantity_ReturnsValidationErrorWithoutPersistingOrder()
+    {
+        var repository = CreateRepository(stock: 5);
+        var result = await CreateService(repository)
+            .CreateOrderAsync(CreateRequest("negative-quantity@example.com", -1), CancellationToken.None);
+
+        Assert.False(result.IsValid);
+        Assert.Contains("Lines", result.ValidationErrors!.Keys);
+        Assert.Contains("quantity from 1 to 99", string.Join(" ", result.ValidationErrors["Lines"]));
+        Assert.Empty(repository.Customers);
+        Assert.Empty(repository.SavedWriteSets);
+    }
+
+    // Test: payment authorization strategy rejects null or missing payment details
+    [Fact]
+    public async Task Unit_NullPaymentDetails_ReturnsPaymentTokenValidationError()
+    {
+        var request = CreateRequest("null-payment@example.com", 1);
+        request.PaymentToken = null;
+
+        var result = await CreateService(new FakeOrderRepository())
+            .CreateOrderAsync(request, CancellationToken.None);
+
+        Assert.False(result.IsValid);
+        Assert.Contains("PaymentToken", result.ValidationErrors!.Keys);
+    }
+
+    // Test: payment authorization strategy rejects failed or unauthorized payment
+    [Fact]
+    public async Task Unit_DeclinedPayment_ReturnsPaymentTokenValidationError()
+    {
+        var request = CreateRequest("declined@example.com", 1);
+        request.PaymentToken = "declined_card";
+        var repository = CreateRepository(stock: 2);
+
+        var result = await CreateService(repository)
+            .CreateOrderAsync(request, CancellationToken.None);
+
+        Assert.False(result.IsValid);
+        Assert.Contains("Payment declined.", result.ValidationErrors!["PaymentToken"]);
+        Assert.Equal(2, repository.Products[1].Stock);
+    }
+
     [Fact]
     public async Task Integration_WebApplicationFactory_PostOrder_ReturnsCreatedWithTypedContract()
     {
@@ -186,7 +231,33 @@ public sealed class OrderRefactorTests
         Assert.Equal("standard", body.ShippingInfo.Method);
     }
 
-    private static OrderService CreateService(IOrderRepository repository) =>
+    [Fact]
+    public async Task Unit_RejectedOrder_NeverCallsPaymentAuthorization()
+    {
+        var spy = new SpyPaymentAuthorization();
+        var request = CreateRequest("past-date@example.com", 1);
+        request.DeliveryDate = DateTime.UtcNow.AddDays(-3);
+
+        var result = await CreateService(CreateRepository(stock: 2), spy)
+            .CreateOrderAsync(request, CancellationToken.None);
+
+        Assert.False(result.IsValid);
+        Assert.Equal(0, spy.Calls);
+    }
+
+    private sealed class SpyPaymentAuthorization : IPaymentAuthorizationStrategy
+    {
+        public int Calls { get; private set; }
+
+        public PaymentAuthorizationResult Authorize(CreateOrderRequest request, Customer customer, string shippingMethod)
+        {
+            Calls++;
+            return new(true, "authorized", "ref", null);
+        }
+    }
+
+    private static OrderService CreateService(
+        IOrderRepository repository, IPaymentAuthorizationStrategy? paymentAuthorization = null) =>
         new(repository, NullLogger<OrderService>.Instance, Options.Create(new OrderPricingOptions
         {
             UsTaxRate = 0.08m,
@@ -195,7 +266,7 @@ public sealed class OrderRefactorTests
             BulkSurcharge = 5m,
             BulkItemThreshold = 20,
             ManualApprovalLimit = 5000m
-        }));
+        }), paymentAuthorization ?? new DefaultPaymentAuthorizationStrategy());
 
     private static OrdersDbContext CreateSqliteContext(string dbName)
     {
@@ -266,4 +337,6 @@ public sealed class OrderRefactorTests
             return Task.CompletedTask;
         }
     }
+
+    
 }
