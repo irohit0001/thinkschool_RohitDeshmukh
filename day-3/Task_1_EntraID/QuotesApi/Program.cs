@@ -16,6 +16,10 @@ builder.Host.UseDefaultServiceProvider((context, options) =>
 
 builder.Services.AddInfrastructure(builder.Configuration);
 
+// Two token issuers: this API (internal callers) and Entra ID (SPA users). A policy scheme reads
+// the token's issuer and forwards to the matching JwtBearer handler. See AuthenticationExtensions.
+builder.Services.AddQuotesAuthentication(builder.Configuration);
+
 var app = builder.Build();
 
 // Besides calling DomainExceptionHandler, this middleware handles cancelled requests: when an
