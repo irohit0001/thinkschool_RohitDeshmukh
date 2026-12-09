@@ -11,14 +11,6 @@ namespace QuotesApi.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(
-                name: "RefreshTokenExpiresAt",
-                table: "Users");
-
-            migrationBuilder.DropColumn(
-                name: "RefreshTokenHash",
-                table: "Users");
-
             migrationBuilder.CreateTable(
                 name: "RefreshTokens",
                 columns: table => new
@@ -65,19 +57,6 @@ namespace QuotesApi.Migrations
         {
             migrationBuilder.DropTable(
                 name: "RefreshTokens");
-
-            migrationBuilder.AddColumn<DateTime>(
-                name: "RefreshTokenExpiresAt",
-                table: "Users",
-                type: "TEXT",
-                nullable: true);
-
-            migrationBuilder.AddColumn<string>(
-                name: "RefreshTokenHash",
-                table: "Users",
-                type: "TEXT",
-                maxLength: 64,
-                nullable: true);
         }
     }
 }

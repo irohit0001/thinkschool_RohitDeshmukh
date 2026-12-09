@@ -18,9 +18,7 @@ namespace QuotesApi.Migrations
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
                     Email = table.Column<string>(type: "TEXT", maxLength: 320, nullable: false),
-                    PasswordHash = table.Column<string>(type: "TEXT", nullable: false),
-                    RefreshTokenHash = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
-                    RefreshTokenExpiresAt = table.Column<DateTime>(type: "TEXT", nullable: true)
+                    PasswordHash = table.Column<string>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>
                 {

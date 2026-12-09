@@ -54,6 +54,8 @@ public sealed class QuotesApiFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        // builder.UseSetting("Logging:LogLevel:Default", "Warning");
+        // builder.UseSetting("Logging:LogLevel:Microsoft.EntityFrameworkCore", "Warning");
         builder.UseSetting("Jwt:SigningKey", _testKey);
         builder.ConfigureServices(services =>
         {
