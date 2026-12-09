@@ -1,0 +1,69 @@
+name: Day 1 - RED baseline (original OrderController)
+
+# Runs the behavioural regression tests against the ORIGINAL AI-generated controller from commit 64c0278.
+# This run is EXPECTED TO FAIL: the failures are the defects the refactor fixes. It is kept separate from
+# the GREEN workflow so the refactored implementation's CI is never reported as broken, and it only runs
+# on demand or on the dedicated `day1-red-baseline` branch.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - day1-red-baseline
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  PROJECT_DIR: day-1/refactorGodMethodController
+
+jobs:
+  test-original:
+    name: Original implementation (expected RED)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.PROJECT_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # baseline source is read from commit 64c0278
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Extract original controller from git history
+        run: ./baseline/prepare-baseline.sh
+
+      - name: Restore
+        run: >
+          dotnet restore tests/RefactorGodMethodController.RegressionTests/RefactorGodMethodController.RegressionTests.csproj
+          -p:SubjectProject=$GITHUB_WORKSPACE/$PROJECT_DIR/baseline/OriginalOrderController.Baseline.csproj
+
+      - name: Build
+        run: >
+          dotnet build tests/RefactorGodMethodController.RegressionTests/RefactorGodMethodController.RegressionTests.csproj
+          --configuration Release --no-restore
+          -p:SubjectProject=$GITHUB_WORKSPACE/$PROJECT_DIR/baseline/OriginalOrderController.Baseline.csproj
+
+      - name: Test regression suite against original controller
+        run: >
+          dotnet test tests/RefactorGodMethodController.RegressionTests/RefactorGodMethodController.RegressionTests.csproj
+          --configuration Release --no-build
+          -p:SubjectProject=$GITHUB_WORKSPACE/$PROJECT_DIR/baseline/OriginalOrderController.Baseline.csproj
+          --logger trx --logger "console;verbosity=normal"
+          --results-directory TestResults/red
+
+      - name: Summarize test results
+        if: always()
+        run: python3 ci/trx-summary.py TestResults/red "RED - original implementation (commit 64c0278)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload TRX results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: day1-red-original-trx
+          path: ${{ env.PROJECT_DIR }}/TestResults/red/**/*.trx
+          if-no-files-found: warn

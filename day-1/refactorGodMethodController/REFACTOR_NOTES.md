@@ -1,92 +1,51 @@
 # Refactor Notes — OrderController.cs
 
-## Problems, Why, and How I Will Fix Them
+The original AI-generated controller is in commit
+[`64c0278`](https://github.com/thinkbridge-rnd/thinkschool_RohitDeshmukh/blob/64c02780f2b11b42f3c10cc847c3b99db7e5ff27/day-1/refactorGodMethodController/OrderController.cs)
+(copy in `src/OrderController.txt`). Line numbers below refer to that file.
 
-### 1. One giant method doing everything
-- **Problem:** `CreateOrder` handles all the work inside one method.
-- **Why it matters:** It is hard to read and hard to test one piece without running the whole thing. Changing one rule can accidentally break another part.
-- **My fix:** Split the work into three layers using Dependency Injection (DI):
-  - an endpoint/controller for HTTP,
-  - a service for order rules, and
-  - a repository for database work.
+Note: the original does not compile. `ILogger<OrderController>` uses a static class as a type argument (CS0718).
 
-### 2. Four empty `catch { }` blocks hiding errors
-- **Problem:** There are four `try { ... } catch { }` blocks with nothing inside the `catch`.
-- **Why it matters:** If something crashes or fails in the database, nothing gets logged and the bug stays hidden.
-- **My fix:** Remove empty catches, or catch a specific error type, log it with `ILogger`, and let error handling return a clear problem response (`ProblemDetails`).
+## Code smells
 
-### 3. Blocking database calls inside an `async` method
-- **Problem:** `CreateOrder` is `async`, but it calls blocking methods like `FirstOrDefault()`, `Count()`, and `SaveChanges()` instead of the `Async` versions.
-- **Why it matters:** The server thread sits waiting while the database works, which slows down the app when many users send requests.
-- **My fix:** Use `FirstOrDefaultAsync`, `CountAsync`, and `SaveChangesAsync` with `await` all the way through.
+| # | Smell | Where | Why it's bad | Fix in the refactor |
+|---|---|---|---|---|
+| 1 | God method | L17–261 | One method does HTTP, validation, pricing, payment and saving, so it is hard to read or test. | Split into endpoint → `OrderService` → `OrderRepository` with DI. |
+| 2 | Empty `catch { }` blocks | L92, 101, 191, 201 | Errors are hidden; a failed save returns 200 with no log. | Removed. Repository logs `DbUpdateException` and rethrows; `UseExceptionHandler` returns ProblemDetails. |
+| 3 | Blocking EF calls in an `async` method | L53, 67, 87, 99, 113, 199… | Threads block on every database call. | `FirstOrDefaultAsync`, `CountAsync`, `SaveChangesAsync`. |
+| 4 | No `CancellationToken` | L17–18 | Work continues after the client disconnects. | `ct` passed from endpoint to service, repository and EF. |
+| 5 | Returns `object` | L17, 52, 132, 157, 195, 204 | Errors come back as 200 OK in six different shapes. | `Created<OrderResponse>` or `ValidationProblem` (400). |
+| 6 | Several `SaveChanges()` per order | L199, 216, 220, 228, 236 | A failure halfway leaves a half-saved order. | One `SaveChangesAsync` inside a transaction. |
+| 7 | Order number from `Count() + 1` | L96–104 | Same number for parallel requests; errors swallowed. | Per-day count + random suffix, no swallowed errors (collisions still possible). |
+| 8 | Data changed before validation ends | L62–64, 126, 138, 146 | Stock, coupon and points are changed on orders that may be rejected. | Validate first, change data only once the order is valid. |
+| 9 | Magic numbers | L35, 149, 151, 154 | Prices and limits are buried in code. | `OrderPricingOptions` from `appsettings.json`. |
+| 10 | N+1 queries | L113 | One product query per order line. | One query for all products. |
+| 11 | ID used before it exists | L73, 107 | New customer's order is saved with `CustomerId = 0`. | Link with navigation properties so EF sets the ID. |
+| 12 | Inconsistent input cleanup | L29 | `"Express"` gets standard shipping; `"Pickup"` needs an address. | Shipping method trimmed and lower-cased. |
+| 13 | Many statements on one line | L38–40, 81, 154–155, 245 | Easy to miss an `if` when reading. | One statement per line. |
+| 14 | Email written to logs | L243 | Personal data ends up in logs. | Log only order number and ID. |
 
-### 4. No `CancellationToken` passed around
-- **Problem:** If a user closes their browser or cancels a request, the server keeps running database queries anyway.
-- **Why it matters:** It wastes server memory, CPU, and database work on requests nobody is waiting for anymore.
-- **My fix:** Pass `CancellationToken ct` from the endpoint to the service and repository, and into EF Core `Async` methods.
+## Bugs
 
-### 5. Returning `object` instead of clear typed responses
-- **Problem:** The method returns `Task<object>` and sends back different anonymous shapes (`new { ... }`) for errors and successes.
-- **Why it matters:** Callers do not get a predictable response type or standard HTTP error format.
-- **My fix:** Return typed results (`IResult` / `TypedResults` with `Created`, `ValidationProblem`, or `ProblemDetails`).
+| Bug | Where | Fix |
+|---|---|---|
+| Off-by-one stock check (`Stock + 1 < Quantity`) lets you order one more than in stock | L116 | `Stock < Quantity` |
+| Null crashes from `!` (missing customer, pickup with no address) return 500 | L24, 68, 182 | Null checks that return a 400 validation error |
 
-### 6. Off-by-one bug in stock check (`product.Stock + 1 < line!.Quantity`)
-- **Problem:** Adding `+ 1` to `product.Stock` lets someone order 1 more item than is actually in stock.
-- **Why it matters:** A product can sell out or go below zero stock when there are not enough items left.
-- **My fix:** Change the check to `product.Stock < line.Quantity` and add a unit test for exact stock vs. one extra item.
+## Tests
 
-### 7. Null crashes (`NullReferenceException`) on missing data
-- **Problem:** Code uses `!` (null-forgiving operator) and accesses properties on `Customer`, `Address`, and `Lines` even when they might be `null` (for example, `Address` on a `"pickup"` order).
-- **Why it matters:** Missing data can crash the request with a `NullReferenceException` instead of returning a clean validation error.
-- **My fix:** Check for `null` safely first and return validation errors (`ValidationProblemDetails`) when required fields are missing.
+- **Unit/integration** (`tests/RefactorGodMethodController.Tests`): 8 tests: 5 unit, 2 SQLite, 1 `WebApplicationFactory`.
+- **Regression** (`tests/RefactorGodMethodController.RegressionTests`): 6 HTTP tests run against both versions.
 
-### 8. Calling `SaveChanges()` multiple times in one order
-- **Problem:** `db.SaveChanges()` is called several times at different steps instead of saving changes together cleanly.
-- **Why it matters:** Half of an order could save to the database while a later step fails, leaving half-finished data.
-- **My fix:** Group database writes cleanly in the repository/service layer so changes are saved consistently.
+| Run | Result | CI |
+|---|---|---|
+| RED: original controller | 1 passed, 5 failed | [run 48003179653](https://github.com/thinkbridge-rnd/thinkschool_RohitDeshmukh/actions/runs/48003179653) |
+| GREEN: refactor | 14 passed | [run 48003656333](https://github.com/thinkbridge-rnd/thinkschool_RohitDeshmukh/actions/runs/48003656333) |
 
-### 9. Order number uses `Count() + 1` inside a hidden error block
-- **Problem:** It builds order numbers using `db.Orders.Count() + 1` inside a `try/catch` that ignores errors and falls back to a `Guid`.
-- **Why it matters:** Two orders placed at the same time can get the same count, or errors can be silently ignored.
-- **My fix:** Generate order IDs cleanly without swallowing exceptions.
+To build the original for the RED run, `baseline/prepare-baseline.sh` copies it from `64c0278` and changes only the logger line that doesn't compile.
 
-### 10. Changing data before validation finishes
-- **Problem:** Customer details, product stock, coupon counts, and points get updated while validation errors are still being checked.
-- **Why it matters:** Invalid orders can leave modified objects in memory or bad data behind.
-- **My fix:** Validate inputs first, calculate totals cleanly, and save only when the order is valid.
+## Still not fixed
 
-### 11. Hardcoded numbers scattered in the code
-- **Problem:** Shipping costs (`20m`, `8m`, `+5m`), tax (`0.08m`), currencies (`USD`, `CAD`, `EUR`), and limits (`5000m`) are typed directly inside the handler.
-- **Why it matters:** Any price or rule change means digging through a huge method and editing code directly.
-- **My fix:** Move rules into the service layer and configuration/constants where appropriate.
-
-### 12. No tests at all
-- **Problem:** There are no unit tests or integration tests in the project.
-- **Why it matters:** You cannot easily prove your refactor didn't break existing rules or bugs.
-- **My fix:** Write 3 unit tests and 1 `WebApplicationFactory` integration test that fail on the old code/behavior and pass after refactoring.
-
-## Done Beyond the Brief
-- Fixed the off-by-one stock bug.
-- Null checks instead of `!`, so missing data gives a validation error, not a crash.
-- Products loaded in one query instead of one per line.
-- Validation errors grouped by field and returned as `ValidationProblem`.
-- `AddProblemDetails` + `UseExceptionHandler` for standard error responses.
-- `201 Created` with a `Location` header.
-- Connection string read from configuration.
-- `public partial class Program` so `WebApplicationFactory` can reach it.
-- Order number uses a per-day count plus a random suffix.
-- Auto-confirmed orders get `confirmed` status at creation (no extra save).
-- Clearer coupon warnings (inactive/expired, usage limit reached).
-- Code split into `Data/`, `Models/`, `Endpoints/`, `Services/`, `Repositories/`; added `OrderRefactor.slnx`.
-- Prerelease packages pinned to patch vulnerable SQLite / crypto dependencies (note: these are prerelease versions).
-
----
-
-## Follow-up Fixes
-
-- Order creation now uses typed minimal API results, and the response includes customer, item, payment, and shipping details.
-- Pricing values come from the `OrderPricing` configuration section.
-- Customer, inventory, order, and related rows are saved in one transaction. Validation failures do not mutate tracked customer, coupon, points, or stock state.
-- Service tests use a fake repository; SQLite component tests cover persistence, and the integration test exercises startup schema creation and order creation.
-- The legacy `metadata` response object is intentionally omitted: request identifiers and elapsed-time measurements are operational diagnostics, not stable order data. Business fields such as source and counts remain available in the order model and logs as applicable.
-- Tests are green, but no pre-refactor failing run was captured in this worktree; there is no historical red-to-green commit sequence.
+- Order numbers can still collide under heavy load.
+- Two orders for the last item at the same time can both succeed.
+- Saved cards store the raw payment token.
