@@ -30,26 +30,20 @@ public sealed class RefreshTokenService(
         // the same token are handled one after the other.
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
-        var current = await db.RefreshTokens.AsNoTracking().FirstOrDefaultAsync(t => t.Token == hash, ct);
-        if (current is null)
-        {
-            return null;
-        }
-
+        var stored = await db.RefreshTokens.AsNoTracking().FirstOrDefaultAsync(t => t.Token == hash, ct);
         var now = clock.UtcNow.UtcDateTime;
 
-        if (current.ReplacedByToken is not null)
+        switch (RefreshTokenPolicy.Evaluate(stored, now))
         {
-            // Already rotated and presented again: someone else holds a copy.
-            await RevokeFamilyAsync(current, now);
-            await transaction.CommitAsync(CancellationToken.None);
-            return null;
+            case RefreshTokenVerdict.ReuseDetected:
+                await RevokeFamilyAsync(stored!, now);
+                await transaction.CommitAsync(CancellationToken.None);
+                return null;
+            case RefreshTokenVerdict.Reject:
+                return null;
         }
 
-        if (current.RevokedAt is not null || current.ExpiresAt <= now)
-        {
-            return null;
-        }
+        var current = stored!;
 
         var user = await db.Users.AsNoTracking().SingleAsync(u => u.Id == current.UserId, ct);
         var issued = tokens.Issue(user);
