@@ -5,6 +5,7 @@ public static class Policies
 {
     public const string CanEditQuotes = "can-edit-quotes";
     public const string CanDeleteOwnQuote = "can-delete-own-quote";
+    public const string CanModifyOwnCollection = "can-modify-own-collection";
 }
 
 public static class Scopes

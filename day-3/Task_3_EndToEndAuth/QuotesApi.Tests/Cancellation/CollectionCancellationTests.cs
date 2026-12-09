@@ -111,7 +111,7 @@ public sealed class CollectionCancellationTests : IAsyncLifetime
 
         var collectionResponse = await _client.PostAsJsonAsync(
             "/api/collections",
-            new CreateCollectionRequest("Favourites", "owner-1"));
+            new CreateCollectionRequest("Favourites"));
         collectionResponse.EnsureSuccessStatusCode();
         var collection = await collectionResponse.Content.ReadFromJsonAsync<CollectionResponse>();
 

@@ -34,8 +34,13 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy(Policies.CanDeleteOwnQuote, policy => policy
         .RequireAuthenticatedUser()
         .AddRequirements(new QuoteOwnerRequirement()));
+
+    options.AddPolicy(Policies.CanModifyOwnCollection, policy => policy
+        .RequireAuthenticatedUser()
+        .AddRequirements(new CollectionOwnerRequirement()));
 });
 builder.Services.AddScoped<IAuthorizationHandler, QuoteOwnerHandler>();
+builder.Services.AddScoped<IAuthorizationHandler, CollectionOwnerHandler>();
 
 var app = builder.Build();
 

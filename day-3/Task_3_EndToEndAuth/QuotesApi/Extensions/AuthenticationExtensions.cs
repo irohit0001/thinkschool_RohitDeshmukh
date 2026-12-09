@@ -64,6 +64,7 @@ public static class AuthenticationExtensions
                 bearer.MapInboundClaims = false;
                 bearer.TokenValidationParameters = new TokenValidationParameters
                 {
+                    AuthenticationType = AuthSchemes.Local.ToLowerInvariant(),
                     ValidateIssuer = true,
                     ValidIssuer = o.Issuer,
                     ValidateAudience = true,
@@ -85,6 +86,7 @@ public static class AuthenticationExtensions
                 bearer.MapInboundClaims = false;
                 bearer.TokenValidationParameters = new TokenValidationParameters
                 {
+                    AuthenticationType = AuthSchemes.Entra.ToLowerInvariant(),
                     ValidateIssuer = true,
                     ValidIssuer = entra.Authority,
                     ValidateAudience = true,
