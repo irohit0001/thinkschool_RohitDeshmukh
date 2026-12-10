@@ -1,3 +1,4 @@
+using OpenTelemetry.Logs;
 using OpenTelemetry.Trace;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -52,6 +53,12 @@ public sealed class QuotesApiFactory : WebApplicationFactory<Program>
     /// <summary>Every span exported while this factory's host runs (see the filter note in ConfigureWebHost).</summary>
     public CapturedSpans Spans { get; } = new();
 
+    /// <summary>Every log record that reaches the OpenTelemetry log pipeline (what App Insights would receive).</summary>
+    public CapturedOtelLogs OtelLogs { get; } = new();
+
+    /// <summary>Extra configuration for one test, applied before the app reads its settings.</summary>
+    public Dictionary<string, string> Settings { get; } = new();
+
     public QuotesApiFactory()
     {
         Clock = new FakeClock(StartTime);
@@ -64,6 +71,7 @@ public sealed class QuotesApiFactory : WebApplicationFactory<Program>
         // builder.UseSetting("Logging:LogLevel:Default", "Warning");
         // builder.UseSetting("Logging:LogLevel:Microsoft.EntityFrameworkCore", "Warning");
         builder.UseSetting("Jwt:SigningKey", _testKey);
+        foreach (var (key, value) in Settings) builder.UseSetting(key, value);
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<QuotesDbContext>>();
@@ -78,6 +86,7 @@ public sealed class QuotesApiFactory : WebApplicationFactory<Program>
             // Every finished span goes into Spans. ActivityListeners are process-wide, so this list also
             // receives spans from other test hosts running in parallel: filter by trace id.
             services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddInMemoryExporter(Spans));
+            services.ConfigureOpenTelemetryLoggerProvider(logging => logging.AddInMemoryExporter(OtelLogs));
         });
     }
 

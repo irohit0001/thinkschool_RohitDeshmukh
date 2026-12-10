@@ -10,6 +10,10 @@ using Serilog.Formatting.Compact;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Secrets (the App Insights connection string among them) come from Azure Key Vault when KeyVault:Uri is set.
+// Nothing secret lives in appsettings or in code. See KeyVaultExtensions.
+builder.Configuration.AddQuotesKeyVault(builder.Configuration);
+
 // Fail fast on lifetime mistakes in Development: ValidateScopes rejects a singleton that
 // captures a scoped service; ValidateOnBuild checks every registration can be constructed.
 builder.Host.UseDefaultServiceProvider((context, options) =>
@@ -23,6 +27,8 @@ builder.Host.UseDefaultServiceProvider((context, options) =>
 // Console format: readable text with the TraceId in Development, one JSON object per line elsewhere (what a log
 // store indexes). ReadFrom.Services picks up sinks registered in DI (the integration tests add one).
 // preserveStaticLogger: the static Log.Logger is never used here, and several test hosts run side by side.
+// writeToProviders: every event is also handed to the Microsoft ILoggerProviders in DI. That is how logs reach
+// OpenTelemetry (and from there App Insights): once Serilog owns logging, those providers get nothing otherwise.
 builder.Services.AddSerilog(
     (services, logger) =>
     {
@@ -41,12 +47,14 @@ builder.Services.AddSerilog(
             logger.WriteTo.Console(new CompactJsonFormatter());
         }
     },
-    preserveStaticLogger: true);
+    preserveStaticLogger: true,
+    writeToProviders: true);
 
 builder.Services.AddInfrastructure(builder.Configuration);
 
-// OpenTelemetry tracing: request, EF Core and HttpClient spans plus our own; see ObservabilityExtensions.
-builder.Services.AddQuotesTracing(builder.Configuration);
+// OpenTelemetry traces, metrics and logs. Exported to App Insights when AzureMonitor:ConnectionString is set,
+// over OTLP when OTEL_EXPORTER_OTLP_ENDPOINT is set, nowhere otherwise. See ObservabilityExtensions.
+builder.Services.AddQuotesObservability(builder.Configuration);
 
 // Two token issuers: this API (internal callers) and Entra ID (SPA users). A policy scheme reads
 // the token's issuer and forwards to the matching JwtBearer handler. See AuthenticationExtensions.
