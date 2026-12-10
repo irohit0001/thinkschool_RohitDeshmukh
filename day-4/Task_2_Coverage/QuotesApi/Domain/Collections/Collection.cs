@@ -45,12 +45,6 @@ public sealed class Collection
         return collection;
     }
 
-    public void Rename(string? name)
-    {
-        Name = ValidateName(name);
-        Version++;
-    }
-
     public void AddItem(int quoteId, DateTime addedAt)
     {
         if (_items.Any(i => i.QuoteId == quoteId))

@@ -84,4 +84,51 @@ public class CollectionInvariantTests
 
         collection.Items.Should().BeEmpty();
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public void Create_WithoutOwner_Throws(string? ownerId)
+    {
+        var act = () => Collection.Create("Favourites", ownerId);
+
+        act.Should().Throw<DomainException>().Which.Code.Should().Be(DomainErrorCode.InvalidOwner);
+    }
+
+    [Fact]
+    public void Create_WithOwnerLongerThanTheLimit_Throws()
+    {
+        var act = () => Collection.Create("Favourites", new string('o', Collection.OwnerIdMaxLength + 1));
+
+        act.Should().Throw<DomainException>().Which.Code.Should().Be(DomainErrorCode.InvalidOwner);
+    }
+
+    // Stored timestamps are read back as UTC, so a local time must be converted, not just relabelled.
+    [Fact]
+    public void AddItem_WithLocalTime_StoresTheSameInstantInUtc()
+    {
+        var local = new DateTime(2026, 12, 8, 10, 0, 0, DateTimeKind.Local);
+        var collection = Collection.Create("Favourites", "owner-1");
+
+        collection.AddItem(7, local);
+
+        var stored = collection.Items.Single().AddedAt;
+        stored.Kind.Should().Be(DateTimeKind.Utc);
+        stored.Should().Be(local.ToUniversalTime());
+    }
+
+    // An unspecified kind is treated as already being UTC (the clock the app uses is UTC).
+    [Fact]
+    public void AddItem_WithUnspecifiedKind_IsTreatedAsUtcWithoutShiftingTheTime()
+    {
+        var unspecified = new DateTime(2026, 12, 8, 10, 0, 0, DateTimeKind.Unspecified);
+        var collection = Collection.Create("Favourites", "owner-1");
+
+        collection.AddItem(7, unspecified);
+
+        var stored = collection.Items.Single().AddedAt;
+        stored.Kind.Should().Be(DateTimeKind.Utc);
+        stored.Should().Be(new DateTime(2026, 12, 8, 10, 0, 0, DateTimeKind.Utc));
+    }
 }

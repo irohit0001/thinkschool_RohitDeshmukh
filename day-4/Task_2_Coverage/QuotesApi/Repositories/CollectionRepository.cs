@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using QuotesApi.Data;
@@ -90,7 +91,13 @@ public sealed class CollectionRepository(
     }
 
     private const int SqlitePrimaryKeyConstraint = 1555; // SQLITE_CONSTRAINT_PRIMARYKEY
+    private const int SqlServerPrimaryKeyViolation = 2627; // "Violation of PRIMARY KEY constraint"
+    private const int SqlServerUniqueIndexViolation = 2601; // "Cannot insert duplicate key row ... unique index"
 
-    private static bool IsPrimaryKeyViolation(DbUpdateException ex) =>
-        ex.InnerException is SqliteException { SqliteExtendedErrorCode: SqlitePrimaryKeyConstraint };
+    private static bool IsPrimaryKeyViolation(DbUpdateException ex) => ex.InnerException switch
+    {
+        SqliteException { SqliteExtendedErrorCode: SqlitePrimaryKeyConstraint } => true,
+        SqlException { Number: SqlServerPrimaryKeyViolation or SqlServerUniqueIndexViolation } => true,
+        _ => false
+    };
 }

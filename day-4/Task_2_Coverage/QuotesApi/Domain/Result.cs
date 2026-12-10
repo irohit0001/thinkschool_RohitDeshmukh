@@ -81,7 +81,4 @@ public sealed class Result<T>
 
     /// <summary>Bridges to the exception style used by aggregates such as Collection.</summary>
     public T GetValueOrThrow() => IsSuccess ? _value : throw _errors[0].ToException();
-
-    public override string ToString() =>
-        IsSuccess ? $"Success({_value})" : $"Failure({string.Join("; ", _errors)})";
 }

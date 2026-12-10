@@ -76,4 +76,12 @@ public class ResultTests
 
         act.Should().Throw<DomainException>().Which.Code.Should().Be(DomainErrorCode.InvalidText);
     }
+
+    [Fact]
+    public void GetValueOrThrow_OnSuccess_ReturnsTheValue()
+    {
+        Result<int> ok = 42;
+
+        ok.GetValueOrThrow().Should().Be(42);
+    }
 }

@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: day-4/Task_1_CI
+        working-directory: day-4/Task_2_Coverage
     steps:
       - uses: actions/checkout@v4
 
@@ -50,9 +50,9 @@ jobs:
           --collect:"XPlat Code Coverage"
           --results-directory TestResults
 
-      # Fails the job when line coverage is below 70%.
-      - name: Check coverage threshold (70%)
-        run: ./scripts/check-coverage.sh 70
+      # Fails the job when line coverage is below 80%.
+      - name: Check coverage threshold (80%)
+        run: ./scripts/check-coverage.sh 80
 
       # always(): the results are most useful when something failed.
       - name: Upload test results
@@ -60,7 +60,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-results
-          path: day-4/Task_1_CI/TestResults/**/*.trx
+          path: day-4/Task_2_Coverage/TestResults/**/*.trx
           if-no-files-found: warn
 
       - name: Upload coverage
@@ -69,6 +69,6 @@ jobs:
         with:
           name: coverage
           path: |
-            day-4/Task_1_CI/TestResults/**/coverage.cobertura.xml
-            day-4/Task_1_CI/CoverageReport/
+            day-4/Task_2_Coverage/TestResults/**/coverage.cobertura.xml
+            day-4/Task_2_Coverage/CoverageReport/
           if-no-files-found: warn

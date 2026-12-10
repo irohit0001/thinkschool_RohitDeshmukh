@@ -112,6 +112,12 @@ public sealed class EntraAuthTests : IAsyncLifetime
     public async Task MalformedToken_Returns401_NotAServerError() =>
         Assert.Equal(HttpStatusCode.Unauthorized, await PostQuoteAsync("not.a.token"));
 
+    // An opaque token (no dots, not JWT-shaped) cannot be routed by issuer. It must fall to the
+    // local scheme and end in 401, not reach the Entra scheme or throw.
+    [Fact]
+    public async Task OpaqueNonJwtToken_Returns401() =>
+        Assert.Equal(HttpStatusCode.Unauthorized, await PostQuoteAsync("opaque-token-without-dots"));
+
     [Fact]
     public async Task EntraToken_WithoutTheWriteScope_Gets403() =>
         Assert.Equal(HttpStatusCode.Forbidden, await PostQuoteAsync(EntraToken(claim: new Claim("scp", "access_as_user"))));

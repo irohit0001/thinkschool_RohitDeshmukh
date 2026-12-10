@@ -4,6 +4,9 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using QuotesApi.Data;
+using QuotesApi.Domain;
+using QuotesApi.Domain.Collections;
+using QuotesApi.Repositories;
 using QuotesApi.Endpoints;
 using QuotesApi.Models;
 
@@ -192,5 +195,40 @@ public class SqlServerTests(SqlServerFixture server)
         // Assert
         inA.GetArrayLength().Should().Be(1);
         inB.GetArrayLength().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task TwoStaleCopiesAddingSameQuote_SecondSaveThrowsDuplicateQuote_NotARawDatabaseError()
+    {
+        // Arrange: two requests load the same collection, both pass the "already in it?" check, both save.
+        // SQL Server reports the clash as SqlException 2627; the repository must translate it like the SQLite one.
+        using var factory = new SqlServerApiFactory(server);
+        using var client = factory.CreateClient();
+        await client.GetAsync("/api/quotes"); // starts the host, which migrates
+        Guid id;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var repo = scope.ServiceProvider.GetRequiredService<ICollectionRepository>();
+            var collection = Collection.Create("Favourites", "local|1");
+            await repo.AddAsync(collection, default);
+            id = collection.Id;
+        }
+
+        using var scopeA = factory.Services.CreateScope();
+        using var scopeB = factory.Services.CreateScope();
+        var repoA = scopeA.ServiceProvider.GetRequiredService<ICollectionRepository>();
+        var repoB = scopeB.ServiceProvider.GetRequiredService<ICollectionRepository>();
+        var a = (await repoA.GetByIdAsync(id, default))!;
+        var b = (await repoB.GetByIdAsync(id, default))!;
+        a.AddItem(42, factory.StartTime.UtcDateTime);
+        b.AddItem(42, factory.StartTime.UtcDateTime);
+        await repoA.UpdateAsync(a, default);
+
+        // Act
+        var act = () => repoB.UpdateAsync(b, default);
+
+        // Assert
+        var thrown = await act.Should().ThrowAsync<DomainException>();
+        thrown.Which.Code.Should().Be(DomainErrorCode.DuplicateQuote);
     }
 }

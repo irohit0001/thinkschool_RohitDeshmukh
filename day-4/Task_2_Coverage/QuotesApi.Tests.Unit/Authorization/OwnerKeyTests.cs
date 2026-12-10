@@ -84,4 +84,17 @@ public class OwnerKeyTests
         // Assert
         key.Should().BeNull();
     }
+
+    // No identity at all, or an identity the app did not authenticate: there is no owner to record.
+    [Fact]
+    public void GetOwnerKey_PrincipalWithNoIdentity_ReturnsNull() =>
+        new ClaimsPrincipal().GetOwnerKey().Should().BeNull();
+
+    [Fact]
+    public void GetOwnerKey_UnauthenticatedIdentity_ReturnsNull()
+    {
+        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "1")]));
+
+        user.GetOwnerKey().Should().BeNull();
+    }
 }
