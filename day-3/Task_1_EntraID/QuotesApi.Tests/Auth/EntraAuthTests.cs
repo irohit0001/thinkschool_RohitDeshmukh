@@ -65,8 +65,16 @@ public sealed class EntraAuthTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Created, await PostQuoteAsync(EntraToken()));
 
     [Fact]
-    public async Task AppOnlyEntraToken_WithRoles_IsAccepted() =>
-        Assert.Equal(HttpStatusCode.Created, await PostQuoteAsync(EntraToken(claim: new Claim("roles", "Quotes.Write"))));
+    public async Task EntraAccessToken_WithSeveralScopes_IncludingTheRequiredOne_CanCreateAQuote() =>
+        Assert.Equal(HttpStatusCode.Created, await PostQuoteAsync(EntraToken(claim: new Claim("scp", "User.Read access_as_user"))));
+
+    [Fact]
+    public async Task EntraToken_WithRolesButNoScope_IsRejected() =>
+        Assert.Equal(HttpStatusCode.Unauthorized, await PostQuoteAsync(EntraToken(claim: new Claim("roles", "Quotes.Write"))));
+
+    [Fact]
+    public async Task EntraToken_WithAnotherScope_IsRejected() =>
+        Assert.Equal(HttpStatusCode.Unauthorized, await PostQuoteAsync(EntraToken(claim: new Claim("scp", "User.Read"))));
 
     [Fact]
     public async Task LocalToken_StillWorks_WhenEntraIsConfigured() =>
