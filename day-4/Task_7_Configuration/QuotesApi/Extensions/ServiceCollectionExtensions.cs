@@ -36,6 +36,15 @@ public static class ServiceCollectionExtensions
             }
         });
 
+        // Paging limits for GET /api/quotes. Validated at startup (ValidateOnStart) and again whenever a new
+        // value is read, which with IOptionsSnapshot means on the first request after appsettings.json changes.
+        services.AddOptions<PagingOptions>()
+            .Bind(configuration.GetSection(PagingOptions.SectionName))
+            .ValidateDataAnnotations()
+            .Validate(o => o.DefaultPageSize <= o.MaxPageSize,
+                "Paging:DefaultPageSize must not be larger than Paging:MaxPageSize.")
+            .ValidateOnStart();
+
         // Scoped: one instance per HTTP request, sharing that request's DbContext.
         services.AddScoped<IQuoteRepository, QuoteRepository>();
         services.AddScoped<ICollectionRepository, CollectionRepository>();

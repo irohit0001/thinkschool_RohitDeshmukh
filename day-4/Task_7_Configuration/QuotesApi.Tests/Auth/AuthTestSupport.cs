@@ -20,7 +20,7 @@ public static class AuthTestSupport
     public static IWebHostBuilder UseTestJwt(this IWebHostBuilder builder, string? signingKey = null, int? accessTokenMinutes = null)
     {
         builder.UseSetting("Jwt:SigningKey", signingKey ?? SigningKey);
-        if (accessTokenMinutes is { } m) builder.UseSetting("Jwt:AccessTokenMinutes", m.ToString());
+        if (accessTokenMinutes is { } m) builder.UseSetting("Jwt:AccessTokenLifetime", TimeSpan.FromMinutes(m).ToString());
         return builder;
     }
 

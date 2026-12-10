@@ -15,7 +15,8 @@ public sealed class QuoteRepository(
     )
     {
         var safePage = Math.Max(1, page);
-        var safeSize = Math.Clamp(size, 1, 100);
+        // The endpoint caps the size (Paging:MaxPageSize); this only guards against nonsense from other callers.
+        var safeSize = Math.Max(1, size);
 
         var quotes = await db.Quotes
             .AsNoTracking()

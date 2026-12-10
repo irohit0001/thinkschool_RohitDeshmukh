@@ -12,6 +12,12 @@ namespace QuotesApi.Infrastructure;
 
 public sealed record IssuedTokens(string AccessToken, string RefreshToken, int ExpiresInSeconds, string RefreshTokenHash, DateTime RefreshTokenExpiresAt);
 
+/// <summary>
+/// A singleton, so it takes IOptions (read once) on purpose, not IOptionsMonitor: the JwtBearer handler that
+/// validates these tokens also reads the key and issuer once at startup. If this service picked up a new key
+/// while the validator kept the old one, every token it issued would be rejected. Changing Jwt settings needs
+/// a restart, by design.
+/// </summary>
 public sealed class TokenService(IOptions<JwtOptions> options, IClock clock)
 {
     private readonly JwtOptions _options = options.Value;
@@ -20,7 +26,7 @@ public sealed class TokenService(IOptions<JwtOptions> options, IClock clock)
     public IssuedTokens Issue(User user)
     {
         var now = clock.UtcNow.UtcDateTime;
-        var lifetime = TimeSpan.FromMinutes(_options.AccessTokenMinutes);
+        var lifetime = _options.AccessTokenLifetime;
 
         var descriptor = new SecurityTokenDescriptor
         {
@@ -44,7 +50,7 @@ public sealed class TokenService(IOptions<JwtOptions> options, IClock clock)
         var refresh = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
         return new IssuedTokens(
             accessToken, refresh, (int)lifetime.TotalSeconds,
-            HashRefreshToken(refresh), now.AddDays(_options.RefreshTokenDays));
+            HashRefreshToken(refresh), now + _options.RefreshTokenLifetime);
     }
 
     public static string HashRefreshToken(string token) =>

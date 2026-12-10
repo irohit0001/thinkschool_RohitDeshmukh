@@ -2,6 +2,8 @@ using System.Security.Claims;
 using QuotesApi.Application;
 using QuotesApi.Authorization;
 using QuotesApi.Domain;
+using QuotesApi.Infrastructure;
+using Microsoft.Extensions.Options;
 using QuotesApi.Models;
 using QuotesApi.Repositories;
 
@@ -16,17 +18,21 @@ public static class QuoteEndpoints
         var group = app.MapGroup("/api/quotes");
         group.MapGet("/", async Task<IResult> (
             IQuoteRepository repository,
+            IOptionsSnapshot<PagingOptions> paging,
             ILogger<QuoteEndpointsLogCategory> logger,
             CancellationToken ct,
             int page = 1,
-            int size = 10) =>
+            int? size = null) =>
         {
-            var quotes = await repository.GetPagedAsync(page, size, ct);
+            // IOptionsSnapshot: bound again for each request, so an edit to Paging in appsettings.json
+            // applies to the next request without a restart.
+            var pageSize = paging.Value.Resolve(size);
+            var quotes = await repository.GetPagedAsync(page, pageSize, ct);
             logger.LogInformation(
                 "GET /api/quotes returned {Count} quotes (page={Page}, size={Size})",
                 quotes.Count,
                 page,
-                size);
+                pageSize);
 
             return Results.Ok(quotes);
         });

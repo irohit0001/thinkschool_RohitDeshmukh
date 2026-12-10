@@ -18,8 +18,8 @@ public class TokenServiceTests
         Issuer = "QuotesApi",
         Audience = "QuotesApi.Clients",
         SigningKey = TestKey,
-        AccessTokenMinutes = accessMinutes,
-        RefreshTokenDays = refreshDays,
+        AccessTokenLifetime = TimeSpan.FromMinutes(accessMinutes),
+        RefreshTokenLifetime = TimeSpan.FromDays(refreshDays),
     };
 
     [Fact]
