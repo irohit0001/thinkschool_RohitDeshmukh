@@ -30,7 +30,13 @@ public static class AuthEndpoints
             var email = request.Email!.Trim().ToLowerInvariant();
             var user = await db.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
 
-            var valid = BCrypt.Net.BCrypt.EnhancedVerify(request.Password!, user?.PasswordHash ?? DummyHash);
+            // BCrypt is slow on purpose (it is most of a login's time), and no instrumentation sees it, so give it
+            // its own span. No tags: the email and whether the user exists must not end up in traces.
+            bool valid;
+            using (Telemetry.Source.StartActivity("verify-password"))
+            {
+                valid = BCrypt.Net.BCrypt.EnhancedVerify(request.Password!, user?.PasswordHash ?? DummyHash);
+            }
             if (user is null || !valid)
             {
                 logger.LogWarning("Failed login attempt");

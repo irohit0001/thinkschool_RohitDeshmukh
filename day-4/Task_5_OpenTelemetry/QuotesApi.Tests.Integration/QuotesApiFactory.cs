@@ -1,3 +1,4 @@
+using OpenTelemetry.Trace;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -48,6 +49,9 @@ public sealed class QuotesApiFactory : WebApplicationFactory<Program>
     /// <summary>Every log event the app writes while this factory's host runs.</summary>
     public CapturedLogs Logs { get; } = new();
 
+    /// <summary>Every span exported while this factory's host runs (see the filter note in ConfigureWebHost).</summary>
+    public CapturedSpans Spans { get; } = new();
+
     public QuotesApiFactory()
     {
         Clock = new FakeClock(StartTime);
@@ -70,6 +74,10 @@ public sealed class QuotesApiFactory : WebApplicationFactory<Program>
 
             // Serilog's ReadFrom.Services picks this up, so tests can assert on real log events.
             services.AddSingleton<Serilog.Core.ILogEventSink>(Logs);
+
+            // Every finished span goes into Spans. ActivityListeners are process-wide, so this list also
+            // receives spans from other test hosts running in parallel: filter by trace id.
+            services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddInMemoryExporter(Spans));
         });
     }
 

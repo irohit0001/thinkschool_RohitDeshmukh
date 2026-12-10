@@ -45,6 +45,9 @@ builder.Services.AddSerilog(
 
 builder.Services.AddInfrastructure(builder.Configuration);
 
+// OpenTelemetry tracing: request, EF Core and HttpClient spans plus our own; see ObservabilityExtensions.
+builder.Services.AddQuotesTracing(builder.Configuration);
+
 // Two token issuers: this API (internal callers) and Entra ID (SPA users). A policy scheme reads
 // the token's issuer and forwards to the matching JwtBearer handler. See AuthenticationExtensions.
 builder.Services.AddQuotesAuthentication(builder.Configuration);

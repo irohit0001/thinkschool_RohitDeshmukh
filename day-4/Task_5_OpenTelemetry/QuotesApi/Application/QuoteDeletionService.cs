@@ -1,3 +1,4 @@
+using QuotesApi.Infrastructure;
 using QuotesApi.Data;
 using QuotesApi.Repositories;
 
@@ -16,8 +17,14 @@ public sealed class QuoteDeletionService(
 {
     public async Task<bool> DeleteAsync(int quoteId, CancellationToken ct)
     {
+        // One span around the whole cross-aggregate operation: its EF spans nest under it, so a slow delete shows
+        // whether the time went to finding collections, updating them or the delete itself.
+        using var activity = Telemetry.Source.StartActivity("delete-quote");
+        activity?.SetTag("quote.id", quoteId);
+
         if (await quotes.GetByIdAsync(quoteId, ct) is null)
         {
+            activity?.SetTag("quote.found", false);
             return false;
         }
 
@@ -29,6 +36,8 @@ public sealed class QuoteDeletionService(
             collection.RemoveItem(quoteId);
             await collections.UpdateAsync(collection, ct);
         }
+
+        activity?.SetTag("quote.collections_affected", containing.Count);
 
         var deleted = await quotes.DeleteAsync(quoteId, ct);
         await transaction.CommitAsync(ct);
