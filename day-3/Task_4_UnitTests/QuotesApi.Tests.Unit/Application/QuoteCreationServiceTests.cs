@@ -48,15 +48,18 @@ public class QuoteCreationServiceTests
     {
         // Arrange
         var repository = Substitute.For<IQuoteRepository>();
-        repository.AddAsync(Arg.Any<Quote>(), Arg.Any<CancellationToken>()).Returns(call => call.Arg<Quote>());
+        Quote? savedQuote = null;
+        repository.AddAsync(Arg.Do<Quote>(q => savedQuote = q), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<Quote>());
         var service = new QuoteCreationService(repository, new FakeClock(Now));
 
         // Act
         await service.CreateAsync("Ada", "Text", "local|7", CancellationToken.None);
 
         // Assert
-        await repository.Received(1).AddAsync(
-            Arg.Is<Quote>(q => q.OwnerId == "local|7"), Arg.Any<CancellationToken>());
+        await repository.Received(1).AddAsync(Arg.Any<Quote>(), Arg.Any<CancellationToken>());
+        savedQuote.Should().NotBeNull();
+        savedQuote!.OwnerId.Should().Be("local|7");
     }
 
     [Fact]
@@ -64,7 +67,9 @@ public class QuoteCreationServiceTests
     {
         // Arrange
         var repository = Substitute.For<IQuoteRepository>();
-        repository.AddAsync(Arg.Any<Quote>(), Arg.Any<CancellationToken>()).Returns(call => call.Arg<Quote>());
+        CancellationToken passedToken = default;
+        repository.AddAsync(Arg.Any<Quote>(), Arg.Do<CancellationToken>(t => passedToken = t))
+            .Returns(call => call.Arg<Quote>());
         var service = new QuoteCreationService(repository, new FakeClock(Now));
         using var source = new CancellationTokenSource();
 
@@ -72,7 +77,8 @@ public class QuoteCreationServiceTests
         await service.CreateAsync("Ada", "Text", null, source.Token);
 
         // Assert
-        await repository.Received(1).AddAsync(Arg.Any<Quote>(), source.Token);
+        await repository.Received(1).AddAsync(Arg.Any<Quote>(), Arg.Any<CancellationToken>());
+        passedToken.Should().Be(source.Token);
     }
 
     [Fact]
