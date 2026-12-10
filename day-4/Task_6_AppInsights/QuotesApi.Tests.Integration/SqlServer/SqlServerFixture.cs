@@ -9,7 +9,7 @@ namespace QuotesApi.Tests.Integration.SqlServer;
 /// </summary>
 public sealed class SqlServerFixture : IAsyncLifetime
 {
-    private readonly MsSqlContainer _container = new MsSqlBuilder()
+    private readonly MsSqlContainer _container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")
         .WithImage("mcr.microsoft.com/mssql/server:2022-latest")
         .Build();
 
