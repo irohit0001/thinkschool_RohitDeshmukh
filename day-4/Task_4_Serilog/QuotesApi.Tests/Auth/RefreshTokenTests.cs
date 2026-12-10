@@ -29,7 +29,7 @@ public sealed class RefreshTokenTests : IAsyncLifetime
              .ConfigureServices(s =>
              {
                  s.AddSingleton<IClock>(_clock);
-                 s.AddSingleton<ILoggerProvider>(_logs);
+                 s.AddSingleton<Serilog.Core.ILogEventSink>(_logs); // Serilog owns logging now: ILoggerProviders get nothing
              }));
         _client = _factory.CreateClient();
         await _factory.SeedUserAsync();
@@ -143,14 +143,9 @@ public sealed class RefreshTokenTests : IAsyncLifetime
         return await db.RefreshTokens.AsNoTracking().OrderBy(t => t.Id).ToListAsync();
     }
 
-    private sealed class LogSink : ILoggerProvider, ILogger
+    private sealed class LogSink : Serilog.Core.ILogEventSink
     {
         public ConcurrentQueue<string> Messages { get; } = new();
-        public ILogger CreateLogger(string categoryName) => this;
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-        public bool IsEnabled(LogLevel logLevel) => true;
-        public void Log<TState>(LogLevel level, EventId id, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter) => Messages.Enqueue(formatter(state, exception));
-        public void Dispose() { }
+        public void Emit(Serilog.Events.LogEvent logEvent) => Messages.Enqueue(logEvent.RenderMessage());
     }
 }

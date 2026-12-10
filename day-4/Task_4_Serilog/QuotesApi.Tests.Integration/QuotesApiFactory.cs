@@ -45,6 +45,9 @@ public sealed class QuotesApiFactory : WebApplicationFactory<Program>
 
     public FakeClock Clock { get; }
 
+    /// <summary>Every log event the app writes while this factory's host runs.</summary>
+    public CapturedLogs Logs { get; } = new();
+
     public QuotesApiFactory()
     {
         Clock = new FakeClock(StartTime);
@@ -64,6 +67,9 @@ public sealed class QuotesApiFactory : WebApplicationFactory<Program>
 
             services.RemoveAll<IClock>();
             services.AddSingleton<IClock>(Clock);
+
+            // Serilog's ReadFrom.Services picks this up, so tests can assert on real log events.
+            services.AddSingleton<Serilog.Core.ILogEventSink>(Logs);
         });
     }
 

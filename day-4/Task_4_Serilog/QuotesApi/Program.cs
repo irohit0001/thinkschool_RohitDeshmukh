@@ -4,6 +4,9 @@ using QuotesApi.Authorization;
 using QuotesApi.Data;
 using QuotesApi.Endpoints;
 using QuotesApi.Extensions;
+using QuotesApi.Infrastructure;
+using Serilog;
+using Serilog.Formatting.Compact;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,6 +18,30 @@ builder.Host.UseDefaultServiceProvider((context, options) =>
     options.ValidateScopes = isDevelopment;
     options.ValidateOnBuild = isDevelopment;
 });
+
+// Serilog replaces the default logger. Levels per category come from the "Serilog" section of appsettings.
+// Console format: readable text with the TraceId in Development, one JSON object per line elsewhere (what a log
+// store indexes). ReadFrom.Services picks up sinks registered in DI (the integration tests add one).
+// preserveStaticLogger: the static Log.Logger is never used here, and several test hosts run side by side.
+builder.Services.AddSerilog(
+    (services, logger) =>
+    {
+        logger
+            .ReadFrom.Configuration(builder.Configuration)
+            .ReadFrom.Services(services)
+            .Enrich.FromLogContext();
+
+        if (builder.Environment.IsDevelopment())
+        {
+            logger.WriteTo.Console(outputTemplate:
+                "[{Timestamp:HH:mm:ss} {Level:u3}] {TraceId} {SourceContext}: {Message:lj}{NewLine}{Exception}");
+        }
+        else
+        {
+            logger.WriteTo.Console(new CompactJsonFormatter());
+        }
+    },
+    preserveStaticLogger: true);
 
 builder.Services.AddInfrastructure(builder.Configuration);
 
@@ -43,6 +70,13 @@ builder.Services.AddScoped<IAuthorizationHandler, QuoteOwnerHandler>();
 builder.Services.AddScoped<IAuthorizationHandler, CollectionOwnerHandler>();
 
 var app = builder.Build();
+
+// First in the pipeline, so every later log line (exceptions included) carries the request's TraceId.
+app.UseMiddleware<CorrelationIdMiddleware>();
+// One summary line per request: "HTTP POST /api/quotes responded 201 in 12.3 ms". Replaces the chatty
+// Microsoft.AspNetCore request logs, which are set to Warning. It must be given the DI logger: by default it
+// writes to the static Log.Logger, which preserveStaticLogger leaves silent.
+app.UseSerilogRequestLogging(options => options.Logger = app.Services.GetRequiredService<Serilog.ILogger>());
 
 // Besides calling DomainExceptionHandler, this middleware handles cancelled requests: when an
 // OperationCanceledException escapes and HttpContext.RequestAborted is cancelled, it logs the request
