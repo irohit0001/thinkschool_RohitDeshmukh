@@ -94,12 +94,17 @@ public static class AuthenticationExtensions
                 };
                 bearer.Events = new JwtBearerEvents
                 {
-                    // An ID token can carry the same audience. Only access tokens have scp or roles.
+                    // Signature, issuer and audience alone do not prove this is an access token for
+                    // this API: an ID token can carry the same audience, and ID tokens can contain
+                    // "roles" too. SPA users get a delegated access token, so require the specific
+                    // scope we exposed. "scp" is one claim holding space-separated scopes.
                     OnTokenValidated = context =>
                     {
-                        if (context.Principal?.HasClaim(c => c.Type is "scp" or "roles") != true)
+                        var scopes = context.Principal?.FindFirst("scp")?.Value
+                            .Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [];
+                        if (!scopes.Contains(entra.RequiredScope, StringComparer.Ordinal))
                         {
-                            context.Fail("The token has no scp or roles claim, so it is not an access token for this API.");
+                            context.Fail($"The token does not carry the '{entra.RequiredScope}' scope, so it is not an access token for this API.");
                         }
 
                         return Task.CompletedTask;
