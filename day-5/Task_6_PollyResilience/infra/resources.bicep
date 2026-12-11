@@ -17,6 +17,12 @@ param principalType string
 @description('Base64 key (32+ bytes) that signs the API\'s JWTs. Comes from the azd env (JWT_SIGNING_KEY), never from source.')
 param jwtSigningKey string
 
+@description('Entra ID directory (tenant) ID. Empty = Entra sign-in off. From azd env ENTRA_TENANT_ID.')
+param entraTenantId string = ''
+
+@description('Entra audience of this API (its client ID or api:// URI). From azd env ENTRA_AUDIENCE.')
+param entraAudience string = ''
+
 var abbrs = loadJsonContent('./abbreviations.json')
 var resourceToken = uniqueString(subscription().id, resourceGroup().id, location)
 
@@ -136,6 +142,16 @@ module quotesApi 'br/public:avm/res/app/container-app:0.8.0' = {
           {
             name: 'Jwt__SigningKey'
             secretRef: 'jwt-signing-key'
+          }
+          {
+            // Turns on the Entra JwtBearer scheme. Its metadata/signing-key downloads go through
+            // the resilient "entra-metadata" HttpClient (Polly: retry, circuit breaker, timeouts).
+            name: 'Entra__TenantId'
+            value: entraTenantId
+          }
+          {
+            name: 'Entra__Audience'
+            value: entraAudience
           }
           {
             name: 'AZURE_CLIENT_ID'
