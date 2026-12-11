@@ -20,6 +20,8 @@ public static class AuthTestSupport
     public static IWebHostBuilder UseTestJwt(this IWebHostBuilder builder, string? signingKey = null, int? accessTokenMinutes = null)
     {
         builder.UseSetting("Jwt:SigningKey", signingKey ?? SigningKey);
+        // Never read a real Key Vault from tests, even if the developer's user-secrets set KeyVault:Uri.
+        builder.UseSetting("KeyVault:Uri", "");
         if (accessTokenMinutes is { } m) builder.UseSetting("Jwt:AccessTokenLifetime", TimeSpan.FromMinutes(m).ToString());
         return builder;
     }

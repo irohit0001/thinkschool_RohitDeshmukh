@@ -11,7 +11,9 @@
   <PropertyGroup>
     <ContainerRepository>quotes-api</ContainerRepository>
     <ContainerImageTag>0.1.0</ContainerImageTag>
-    <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0-alpine</ContainerBaseImage>
+    <!-- azd publishes with -r linux-x64 (glibc). Alpine is musl, so the glibc e_sqlite3 library would not load there.
+         Ubuntu "chiseled" is glibc, small and non-root; "-extra" keeps ICU and tzdata. -->
+    <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra</ContainerBaseImage>
   </PropertyGroup>
 
   <ItemGroup>
