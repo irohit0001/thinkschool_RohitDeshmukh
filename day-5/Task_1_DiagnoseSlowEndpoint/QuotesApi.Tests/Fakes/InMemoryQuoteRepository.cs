@@ -20,6 +20,8 @@ public sealed class InMemoryQuoteRepository : IQuoteRepository
     public Task<Quote?> GetByIdAsync(int id, CancellationToken ct) =>
         Task.FromResult(_quotes.GetValueOrDefault(id));
 
+    public Task<IReadOnlyList<Quote>> GetByIdsAsync(IReadOnlyCollection<int> ids, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Quote>>(ids.Where(_quotes.ContainsKey).Select(id => _quotes[id]).ToList());
     public Task<Quote> AddAsync(Quote quote, CancellationToken ct)
     {
         _quotes[++_nextId] = quote;

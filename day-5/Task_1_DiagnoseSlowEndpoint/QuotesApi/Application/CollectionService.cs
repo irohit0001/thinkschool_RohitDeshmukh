@@ -53,17 +53,14 @@ public sealed class CollectionService(
         var items = collection.Items.OrderBy(i => i.AddedAt).ToList();
         activity?.SetTag("collection.item_count", items.Count);
 
-        var result = new List<Quote>(items.Count);
-        foreach (var item in items)
-        {
-            var quote = await quotes.GetByIdAsync(item.QuoteId, ct);
-            if (quote is not null)
-            {
-                result.Add(quote);
-            }
-        }
+        var found = await quotes.GetByIdsAsync(items.Select(i => i.QuoteId).ToList(), ct);
+        var byId = found.ToDictionary(q => q.Id);
 
-        return result;
+        return items
+            .Where(i => byId.ContainsKey(i.QuoteId))
+            .Select(i => byId[i.QuoteId])
+            .ToList();
+
     }
 
     public async Task<Collection> AddItemAsync(Guid collectionId, int quoteId, CancellationToken ct)

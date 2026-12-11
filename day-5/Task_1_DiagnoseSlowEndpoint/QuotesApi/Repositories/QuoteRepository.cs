@@ -41,6 +41,21 @@ public sealed class QuoteRepository(
             .FirstOrDefaultAsync(q => q.Id == id, ct);
     }
 
+    public async Task<IReadOnlyList<Quote>> GetByIdsAsync(IReadOnlyCollection<int> ids, CancellationToken ct)
+    {
+
+        var quotes = await db.Quotes
+            .AsNoTracking()
+            .Where(q => ids.Contains(q.Id))
+            .ToListAsync(ct);
+
+        logger.LogInformation(
+            "Fetched {Count} quotes for {RequestedCount} requested ids",
+            quotes.Count,
+            ids.Count);
+
+        return quotes;
+    }
     public async Task<Quote> AddAsync(Quote quote, CancellationToken ct)
     {
         db.Quotes.Add(quote);
