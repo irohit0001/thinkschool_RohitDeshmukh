@@ -80,6 +80,47 @@ public class CollectionEndpointTests
     }
 
     [Fact]
+    public async Task GetCollectionQuotes_ReturnsTheQuotesInTheOrderAdded_WithoutDeletedOnes()
+    {
+        // Arrange
+        using var factory = new QuotesApiFactory();
+        using var client = await factory.NewAuthenticatedClientAsync();
+        var collectionId = await CreateCollectionAsync(client);
+        var first = await CreateQuoteAsync(client);
+        var deleted = await CreateQuoteAsync(client);
+        var last = await CreateQuoteAsync(client);
+        foreach (var (quoteId, hour) in new[] { (last, 3), (first, 1), (deleted, 2) })
+        {
+            factory.Clock.UtcNow = factory.StartTime.AddHours(hour);
+            (await client.PostAsJsonAsync($"/api/collections/{collectionId}/items", new AddCollectionItemRequest(quoteId)))
+                .StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+        (await client.DeleteAsync($"/api/quotes/{deleted}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        // Act
+        var response = await client.GetAsync($"/api/collections/{collectionId}/quotes");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var ids = (await response.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray().Select(q => q.GetProperty("id").GetInt32());
+        ids.Should().Equal(first, last);
+    }
+
+    [Fact]
+    public async Task GetCollectionQuotes_UnknownId_Returns404()
+    {
+        // Arrange
+        using var factory = new QuotesApiFactory();
+        using var client = factory.NewClient();
+
+        // Act
+        var response = await client.GetAsync($"/api/collections/{Guid.NewGuid()}/quotes");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task AddItem_ExistingQuote_Returns200_AndTheItemIsStampedWithTheFakeClock()
     {
         // Arrange

@@ -45,6 +45,15 @@ public static class CollectionEndpoints
                 : Results.Ok(CollectionResponse.From(collection));
         });
 
+        group.MapGet("/{id:guid}/quotes", async Task<IResult> (
+            Guid id,
+            CollectionService service,
+            CancellationToken ct) =>
+        {
+            var quotes = await service.GetQuotesAsync(id, ct);
+            return quotes is null ? Results.NotFound() : Results.Ok(quotes);
+        });
+
         group.MapDelete("/{id:guid}", async Task<IResult> (
             Guid id,
             CollectionService service,

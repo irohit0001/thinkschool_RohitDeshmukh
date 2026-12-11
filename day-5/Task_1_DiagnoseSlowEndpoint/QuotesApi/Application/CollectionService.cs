@@ -1,5 +1,7 @@
 using QuotesApi.Domain;
 using QuotesApi.Domain.Collections;
+using QuotesApi.Infrastructure;
+using QuotesApi.Models;
 using QuotesApi.Repositories;
 
 namespace QuotesApi.Application;
@@ -32,6 +34,37 @@ public sealed class CollectionService(
 
     public Task<bool> DeleteAsync(Guid id, CancellationToken ct) =>
         collections.DeleteAsync(id, ct);
+
+    /// <summary>
+    /// The quotes in a collection, in the order they were added. Quotes deleted since they were added are left out.
+    /// Returns null when the collection does not exist.
+    /// </summary>
+    public async Task<IReadOnlyList<Quote>?> GetQuotesAsync(Guid id, CancellationToken ct)
+    {
+        using var activity = Telemetry.Source.StartActivity("get-collection-quotes");
+        activity?.SetTag("collection.id", id);
+
+        var collection = await collections.GetByIdAsync(id, ct);
+        if (collection is null)
+        {
+            return null;
+        }
+
+        var items = collection.Items.OrderBy(i => i.AddedAt).ToList();
+        activity?.SetTag("collection.item_count", items.Count);
+
+        var result = new List<Quote>(items.Count);
+        foreach (var item in items)
+        {
+            var quote = await quotes.GetByIdAsync(item.QuoteId, ct);
+            if (quote is not null)
+            {
+                result.Add(quote);
+            }
+        }
+
+        return result;
+    }
 
     public async Task<Collection> AddItemAsync(Guid collectionId, int quoteId, CancellationToken ct)
     {
