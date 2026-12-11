@@ -51,6 +51,7 @@ builder.Services.AddSerilog(
     writeToProviders: true);
 
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddHealthChecks().AddDbContextCheck<QuotesDbContext>();
 
 // OpenTelemetry traces, metrics and logs. Exported to App Insights when AzureMonitor:ConnectionString is set,
 // over OTLP when OTEL_EXPORTER_OTLP_ENDPOINT is set, nowhere otherwise. See ObservabilityExtensions.
@@ -127,6 +128,10 @@ app.UseAuthorization();
 app.MapAuthEndpoints();
 app.MapQuoteEndpoints();
 app.MapCollectionEndpoints();
+
+// Liveness + readiness in one: 200 "Healthy" only when the app is up AND can query its database.
+// Anonymous on purpose, so a container platform's probe can call it.
+app.MapHealthChecks("/health");
 
 app.Run();
 

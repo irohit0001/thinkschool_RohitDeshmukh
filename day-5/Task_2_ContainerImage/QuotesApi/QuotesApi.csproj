@@ -7,6 +7,18 @@
     <UserSecretsId>d298e64a-9265-4b11-bbc4-c9c8115534f5</UserSecretsId>
   </PropertyGroup>
 
+  <!-- Container image built by the .NET SDK: dotnet publish /t:PublishContainer. No Dockerfile. -->
+  <PropertyGroup>
+    <ContainerRepository>quotes-api</ContainerRepository>
+    <ContainerImageTag>0.1.0</ContainerImageTag>
+    <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0-alpine</ContainerBaseImage>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The image runs as the non-root "app" user, who cannot write to /app. Keep the SQLite file in /tmp. -->
+    <ContainerEnvironmentVariable Include="ConnectionStrings__DefaultConnection" Value="Data Source=/tmp/quotes.db" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Azure.Extensions.AspNetCore.Configuration.Secrets" Version="1.5.2" />
     <PackageReference Include="Azure.Identity" Version="1.21.0" />
@@ -19,6 +31,7 @@
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.0" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
