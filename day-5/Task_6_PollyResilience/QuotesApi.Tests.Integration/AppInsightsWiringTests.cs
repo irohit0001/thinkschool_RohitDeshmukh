@@ -12,6 +12,7 @@ namespace QuotesApi.Tests.Integration;
 /// What App Insights receives is whatever reaches the OpenTelemetry pipeline. These tests check that pipeline
 /// directly (in-memory exporter), so they run without Azure.
 /// </summary>
+[Collection(TelemetryCollection.Name)]
 public class AppInsightsWiringTests
 {
     [Fact]

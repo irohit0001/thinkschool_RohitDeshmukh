@@ -22,6 +22,12 @@ param principalType string
 @description('Base64 JWT signing key, from the azd env value JWT_SIGNING_KEY')
 param jwtSigningKey string
 
+@description('Entra ID directory (tenant) ID. Empty = Entra sign-in off. From azd env ENTRA_TENANT_ID.')
+param entraTenantId string = ''
+
+@description('Entra audience of this API (its client ID or api:// URI). From azd env ENTRA_AUDIENCE.')
+param entraAudience string = ''
+
 // Tags that should be applied to all resources.
 // 
 // Note that 'azd-service-name' tags should be applied separately to service host resources.
@@ -48,6 +54,8 @@ module resources 'resources.bicep' = {
     principalType: principalType
     quotesApiExists: quotesApiExists
     jwtSigningKey: jwtSigningKey
+    entraTenantId: entraTenantId
+    entraAudience: entraAudience
   }
 }
 output AZURE_CONTAINER_REGISTRY_ENDPOINT string = resources.outputs.AZURE_CONTAINER_REGISTRY_ENDPOINT

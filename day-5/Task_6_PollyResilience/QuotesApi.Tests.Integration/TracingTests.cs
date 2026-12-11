@@ -9,6 +9,7 @@ namespace QuotesApi.Tests.Integration;
 /// One request = one trace: a server span at the root, our own spans under it, EF Core spans under those,
 /// and the same trace id on the response header and on every log line.
 /// </summary>
+[Collection(TelemetryCollection.Name)]
 public class TracingTests
 {
     [Fact]

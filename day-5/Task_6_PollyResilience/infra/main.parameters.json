@@ -19,6 +19,12 @@
       },
       "jwtSigningKey": {
         "value": "${JWT_SIGNING_KEY}"
+      },
+      "entraTenantId": {
+        "value": "${ENTRA_TENANT_ID=}"
+      },
+      "entraAudience": {
+        "value": "${ENTRA_AUDIENCE=}"
       }
     }
 }
