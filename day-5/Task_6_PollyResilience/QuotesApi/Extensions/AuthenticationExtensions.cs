@@ -113,6 +113,13 @@ public static class AuthenticationExtensions
                     },
                 };
             });
+
+            // Metadata + signing-key downloads go through the resilient "entra-metadata" client
+            // (retry, circuit breaker, timeouts) instead of the bare HttpClient JwtBearer would create.
+            services.AddEntraMetadataClient();
+            services.AddOptions<JwtBearerOptions>(AuthSchemes.Entra)
+                .Configure<IHttpClientFactory>((bearer, factory) =>
+                    bearer.Backchannel = factory.CreateClient(ResilienceExtensions.EntraMetadataClient));
         }
 
         return services;
